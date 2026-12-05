@@ -1,0 +1,7 @@
+{
+  "title": "语音合成服务不可用",
+  "status": 503,
+  "detail": null,
+  "code": "tts_unavailable",
+  "type": null
+}

@@ -1,0 +1,55 @@
+{
+  "items": [
+    {
+      "id": 1,
+      "level": "N5",
+      "pattern": "A が いちばん～",
+      "meaningZh": null,
+      "meaningEn": "Express the superlative degree; 'the most', 'the best', 'the least'.",
+      "detectable": true,
+      "status": "new",
+      "userGrammarId": null
+    },
+    {
+      "id": 2,
+      "level": "N5",
+      "pattern": "A。けれども、～B。",
+      "meaningZh": null,
+      "meaningEn": "Used to express a contrast between two statements. It can be translated as 'but' or 'however'.",
+      "detectable": true,
+      "status": "new",
+      "userGrammarId": null
+    },
+    {
+      "id": 3,
+      "level": "N5",
+      "pattern": "A。しかし、～B。",
+      "meaningZh": null,
+      "meaningEn": "Expresses contrast or contradiction between two clauses; 'A, but B', 'A, however B'.",
+      "detectable": true,
+      "status": "new",
+      "userGrammarId": null
+    },
+    {
+      "id": 4,
+      "level": "N5",
+      "pattern": "A。じゃ、～B。",
+      "meaningZh": null,
+      "meaningEn": "Indicates a decision or suggestion; 'well then', 'in that case', 'so'.",
+      "detectable": true,
+      "status": "new",
+      "userGrammarId": null
+    },
+    {
+      "id": 5,
+      "level": "N5",
+      "pattern": "A。それじゃ、～B。",
+      "meaningZh": null,
+      "meaningEn": "Connect two sentences; 'A, so/in that case, B'",
+      "detectable": true,
+      "status": "new",
+      "userGrammarId": null
+    }
+  ],
+  "nextCursor": "5"
+}

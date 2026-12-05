@@ -1,0 +1,40 @@
+{
+  "items": [
+    {
+      "jmdictId": 1156800,
+      "kanji": "意味",
+      "kana": "いみ",
+      "zh": [
+        "意义",
+        "含义"
+      ],
+      "freqRank": 8,
+      "inLibrary": false
+    },
+    {
+      "jmdictId": 1160820,
+      "kanji": "一つ",
+      "kana": "ひとつ",
+      "zh": [
+        "一",
+        "其一",
+        "首先"
+      ],
+      "freqRank": 12,
+      "inLibrary": false
+    },
+    {
+      "jmdictId": 1165970,
+      "kanji": null,
+      "kana": "いちばん",
+      "zh": [
+        "第一",
+        "第一名",
+        "最"
+      ],
+      "freqRank": 15,
+      "inLibrary": false
+    }
+  ],
+  "nextCursor": "3"
+}

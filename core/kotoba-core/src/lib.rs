@@ -22,21 +22,12 @@ pub mod sync;
 pub mod text;
 
 pub use error::CoreError;
+pub use model::Health;
 
 /// Version of the core library (Cargo package version).
 #[uniffi::export]
 pub fn core_version() -> String {
     env!("CARGO_PKG_VERSION").to_string()
-}
-
-/// `GET /api/health` result (docs/api.md, Health).
-#[derive(Debug, Clone, PartialEq, uniffi::Record, serde::Deserialize)]
-pub struct Health {
-    pub status: String,
-    pub db: bool,
-    pub voicevox: bool,
-    pub llm: bool,
-    pub ocr: bool,
 }
 
 /// Static configuration the platform passes when it creates the core.

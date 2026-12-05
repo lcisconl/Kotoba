@@ -1,0 +1,50 @@
+{
+  "daily": [
+    {
+      "date": "2026-11-29",
+      "reviews": 0,
+      "again": 0,
+      "newCards": 0
+    },
+    {
+      "date": "2026-11-30",
+      "reviews": 0,
+      "again": 0,
+      "newCards": 0
+    },
+    {
+      "date": "2026-12-01",
+      "reviews": 0,
+      "again": 0,
+      "newCards": 0
+    },
+    {
+      "date": "2026-12-02",
+      "reviews": 0,
+      "again": 0,
+      "newCards": 0
+    },
+    {
+      "date": "2026-12-03",
+      "reviews": 0,
+      "again": 0,
+      "newCards": 0
+    },
+    {
+      "date": "2026-12-04",
+      "reviews": 0,
+      "again": 0,
+      "newCards": 0
+    },
+    {
+      "date": "2026-12-05",
+      "reviews": 1,
+      "again": 0,
+      "newCards": 1
+    }
+  ],
+  "retention": 0,
+  "totalWords": 1,
+  "learning": 1,
+  "known": 0
+}

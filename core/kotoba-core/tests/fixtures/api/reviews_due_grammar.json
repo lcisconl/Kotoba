@@ -1,0 +1,141 @@
+{
+  "cards": [
+    {
+      "id": 19,
+      "wordId": null,
+      "userGrammarId": 275,
+      "type": "grammar_usage",
+      "dueAt": "2026-12-05T04:10:49.522Z",
+      "lastReviewAt": "2026-12-05T04:00:49.522Z",
+      "stability": 2.3065,
+      "difficulty": 2.11810397,
+      "state": 1,
+      "scheduleStatus": "learning",
+      "learningStep": 1,
+      "scheduledDays": 0,
+      "reps": 1,
+      "lapses": 0,
+      "suspended": false,
+      "updatedAt": "2026-12-05T04:01:18.912Z",
+      "deletedAt": null
+    },
+    {
+      "id": 20,
+      "wordId": null,
+      "userGrammarId": 275,
+      "type": "grammar_cloze",
+      "dueAt": "2026-12-05T03:52:41.670Z",
+      "lastReviewAt": null,
+      "stability": 0,
+      "difficulty": 0,
+      "state": 0,
+      "scheduleStatus": "new",
+      "learningStep": 0,
+      "scheduledDays": 0,
+      "reps": 0,
+      "lapses": 0,
+      "suspended": false,
+      "updatedAt": "2026-12-05T03:52:41.670Z",
+      "deletedAt": null
+    }
+  ],
+  "words": [],
+  "examples": [],
+  "dueCount": 1,
+  "newCount": 1,
+  "userGrammar": [
+    {
+      "id": 275,
+      "grammarId": 276,
+      "status": "learning",
+      "note": null,
+      "createdAt": "2026-12-05T03:52:41.670Z",
+      "updatedAt": "2026-12-05T03:52:41.670Z",
+      "deletedAt": null
+    }
+  ],
+  "grammarPoints": [
+    {
+      "id": 276,
+      "level": "N3",
+      "pattern": "～ことだ",
+      "romaji": "〜koto da",
+      "meaning": {
+        "zh": null,
+        "en": "Expresses advice or recommendation; 'should', 'it is important', 'it is necessary'."
+      },
+      "explanation": {
+        "zh": null,
+        "en": "The ～ことだ grammar point is used to express a piece of advice or recommendation to someone. It can be translated as 'should', 'it is important', or 'it is necessary' in English. The formation differs depending on whether it is used with a verb, い-adjective, な-adjective, or noun."
+      },
+      "formation": {
+        "zh": null,
+        "en": "Verb-ますstem + ことだ, い-Adjective + ことだ, な-Adjective + なことだ, Noun + のことだ"
+      },
+      "zhPending": false,
+      "examples": [
+        {
+          "ja": "毎日運動することだ。",
+          "en": "You should exercise every day.",
+          "spans": [
+            [
+              6,
+              9
+            ]
+          ]
+        },
+        {
+          "ja": "健康のために、野菜をたくさん食べることだ。",
+          "en": "For your health, you should eat lots of vegetables.",
+          "spans": [
+            [
+              17,
+              20
+            ]
+          ]
+        },
+        {
+          "ja": "勉強しているとき、静かな場所を選ぶことだ。",
+          "en": "When studying, you should choose a quiet place.",
+          "spans": [
+            [
+              17,
+              20
+            ]
+          ]
+        },
+        {
+          "ja": "辞書を使って、新しい言葉を覚えることだ。",
+          "en": "You should use a dictionary to learn new words.",
+          "spans": [
+            [
+              16,
+              19
+            ]
+          ]
+        }
+      ],
+      "detectable": true,
+      "updatedAt": "2026-12-05T04:04:38.791Z"
+    }
+  ],
+  "grammarExamples": [
+    {
+      "id": 3,
+      "userGrammarId": 275,
+      "text": "核融合とは、水素などの軽い原子の中心にある原子核同士が結び付き、別の原子核になる反応のことだ。",
+      "spans": [
+        [
+          43,
+          46
+        ]
+      ],
+      "translation": null,
+      "translationSource": null,
+      "translationPending": false,
+      "sourceId": 8,
+      "updatedAt": "2026-12-05T03:52:41.670Z",
+      "deletedAt": null
+    }
+  ]
+}

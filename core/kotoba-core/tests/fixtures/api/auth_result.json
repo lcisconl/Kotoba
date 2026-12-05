@@ -1,0 +1,22 @@
+{
+  "accessToken": "eyJhbGciOiJFUzI1NiJ9.redacted.signature",
+  "accessTokenExpiresAt": "2026-12-05T06:53:48.059Z",
+  "refreshToken": "redacted-refresh-token",
+  "user": {
+    "id": 1,
+    "username": "admin",
+    "role": "admin",
+    "settings": {
+      "myLevel": "N2",
+      "voiceId": 3,
+      "dailyNewLimit": 20,
+      "furiganaDefault": true,
+      "defaultCardTypes": [
+        "recognition",
+        "recall"
+      ],
+      "dailyNewGrammarLimit": 5,
+      "grammarUnderline": false
+    }
+  }
+}

@@ -1,0 +1,94 @@
+{
+  "items": [
+    {
+      "id": 8,
+      "type": "url",
+      "title": "地上に太陽を 核融合と原発の違いは？ 九大の研究、57社連携で問われる真価",
+      "createdAt": "2026-12-04T18:17:56.397Z",
+      "charCount": 2112,
+      "difficulty": {
+        "coverage": 0,
+        "tokenCount": 499,
+        "distribution": {
+          "N1": 145,
+          "N2": 50,
+          "N3": 143,
+          "N4": 56,
+          "N5": 70,
+          "beyond": 35
+        },
+        "suggestedLevel": "beyond",
+        "grammarCount": 137,
+        "grammarDistribution": {
+          "N1": 3,
+          "N2": 11,
+          "N3": 21,
+          "N4": 27,
+          "N5": 75,
+          "beyond": 0
+        },
+        "grammarSuggestedLevel": "N2",
+        "overallLevel": "beyond"
+      },
+      "hasImage": false
+    },
+    {
+      "id": 6,
+      "type": "image",
+      "title": "bubble-0.png",
+      "createdAt": "2026-12-04T17:49:22.323Z",
+      "charCount": 11,
+      "difficulty": {
+        "coverage": 0,
+        "tokenCount": 3,
+        "distribution": {
+          "N1": 0,
+          "N2": 0,
+          "N3": 0,
+          "N4": 0,
+          "N5": 3,
+          "beyond": 0
+        },
+        "suggestedLevel": "N5",
+        "grammarCount": 0,
+        "grammarDistribution": null,
+        "grammarSuggestedLevel": null,
+        "overallLevel": null
+      },
+      "hasImage": true
+    },
+    {
+      "id": 3,
+      "type": "text",
+      "title": "東京都は来週から、新しい観光案内所を駅の近くに開くと発表しま…",
+      "createdAt": "2026-12-04T17:43:04.011Z",
+      "charCount": 107,
+      "difficulty": {
+        "coverage": 0.0417,
+        "tokenCount": 24,
+        "distribution": {
+          "N1": 2,
+          "N2": 1,
+          "N3": 3,
+          "N4": 5,
+          "N5": 12,
+          "beyond": 1
+        },
+        "suggestedLevel": "N1",
+        "grammarCount": 6,
+        "grammarDistribution": {
+          "N1": 0,
+          "N2": 0,
+          "N3": 0,
+          "N4": 0,
+          "N5": 6,
+          "beyond": 0
+        },
+        "grammarSuggestedLevel": "N5",
+        "overallLevel": "N1"
+      },
+      "hasImage": false
+    }
+  ],
+  "nextCursor": "eyJpZCI6M30"
+}

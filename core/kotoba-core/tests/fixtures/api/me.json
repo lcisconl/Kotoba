@@ -1,0 +1,17 @@
+{
+  "id": 1,
+  "username": "admin",
+  "role": "admin",
+  "settings": {
+    "myLevel": "N2",
+    "voiceId": 3,
+    "dailyNewLimit": 20,
+    "furiganaDefault": true,
+    "defaultCardTypes": [
+      "recognition",
+      "recall"
+    ],
+    "dailyNewGrammarLimit": 5,
+    "grammarUnderline": false
+  }
+}

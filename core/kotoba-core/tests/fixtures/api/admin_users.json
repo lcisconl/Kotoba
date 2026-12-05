@@ -1,0 +1,41 @@
+[
+  {
+    "id": 1,
+    "username": "admin",
+    "role": "admin",
+    "disabled": false,
+    "createdAt": "2026-12-04T17:40:32.711Z",
+    "wordCount": 1,
+    "ocrToday": 0,
+    "quota": {
+      "ocrPerDay": 50,
+      "storageMb": 1024
+    }
+  },
+  {
+    "id": 2,
+    "username": "alice_mx99t229",
+    "role": "user",
+    "disabled": false,
+    "createdAt": "2026-12-04T17:41:37.557Z",
+    "wordCount": 0,
+    "ocrToday": 0,
+    "quota": {
+      "ocrPerDay": 50,
+      "storageMb": 1024
+    }
+  },
+  {
+    "id": 3,
+    "username": "bob_mx99t229",
+    "role": "user",
+    "disabled": false,
+    "createdAt": "2026-12-04T17:41:37.720Z",
+    "wordCount": 667,
+    "ocrToday": 0,
+    "quota": {
+      "ocrPerDay": 50,
+      "storageMb": 1024
+    }
+  }
+]

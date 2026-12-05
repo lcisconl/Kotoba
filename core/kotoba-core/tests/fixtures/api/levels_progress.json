@@ -1,0 +1,47 @@
+[
+  {
+    "level": "N5",
+    "total": 667,
+    "inLibrary": 0,
+    "known": 0,
+    "grammarTotal": 136,
+    "grammarInLibrary": 0,
+    "grammarKnown": 0
+  },
+  {
+    "level": "N4",
+    "total": 630,
+    "inLibrary": 0,
+    "known": 0,
+    "grammarTotal": 124,
+    "grammarInLibrary": 0,
+    "grammarKnown": 0
+  },
+  {
+    "level": "N3",
+    "total": 1651,
+    "inLibrary": 0,
+    "known": 0,
+    "grammarTotal": 130,
+    "grammarInLibrary": 1,
+    "grammarKnown": 0
+  },
+  {
+    "level": "N2",
+    "total": 1738,
+    "inLibrary": 0,
+    "known": 0,
+    "grammarTotal": 191,
+    "grammarInLibrary": 0,
+    "grammarKnown": 0
+  },
+  {
+    "level": "N1",
+    "total": 3061,
+    "inLibrary": 0,
+    "known": 0,
+    "grammarTotal": 245,
+    "grammarInLibrary": 0,
+    "grammarKnown": 0
+  }
+]

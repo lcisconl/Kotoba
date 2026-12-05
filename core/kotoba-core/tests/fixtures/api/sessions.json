@@ -1,0 +1,23 @@
+[
+  {
+    "id": 36,
+    "deviceName": "native-core-fixtures",
+    "createdAt": "2026-12-05T06:38:48.052Z",
+    "lastSeenAt": "2026-12-05T06:38:48.052Z",
+    "current": true
+  },
+  {
+    "id": 35,
+    "deviceName": "probe",
+    "createdAt": "2026-12-05T06:35:42.603Z",
+    "lastSeenAt": "2026-12-05T06:35:42.603Z",
+    "current": false
+  },
+  {
+    "id": 9,
+    "deviceName": "Web（Chrome）",
+    "createdAt": "2026-12-04T17:42:47.681Z",
+    "lastSeenAt": "2026-12-05T05:27:29.129Z",
+    "current": false
+  }
+]

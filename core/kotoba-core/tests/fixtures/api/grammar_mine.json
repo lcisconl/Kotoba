@@ -1,0 +1,15 @@
+{
+  "items": [
+    {
+      "id": 276,
+      "level": "N3",
+      "pattern": "～ことだ",
+      "meaningZh": null,
+      "meaningEn": "Expresses advice or recommendation; 'should', 'it is important', 'it is necessary'.",
+      "detectable": true,
+      "status": "learning",
+      "userGrammarId": 275
+    }
+  ],
+  "nextCursor": null
+}

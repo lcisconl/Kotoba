@@ -1,0 +1,260 @@
+{
+  "word": {
+    "id": 1337,
+    "lemma": "観光案内所",
+    "reading": "かんこうあんないしょ",
+    "pos": "noun",
+    "verbClass": null,
+    "suru": true,
+    "jmdictId": 1782610,
+    "status": "learning",
+    "tags": [],
+    "customMeaning": null,
+    "mnemonic": null,
+    "meaning": {
+      "source": "tomoshi",
+      "zh": [
+        "旅游信息中心",
+        "观光咨询处"
+      ],
+      "pending": false
+    },
+    "level": "beyond",
+    "levelEstimated": true,
+    "difficultyScore": 97.4,
+    "pitch": null,
+    "createdAt": "2026-12-04T17:43:29.756Z",
+    "updatedAt": "2026-12-04T17:43:29.756Z",
+    "deletedAt": null
+  },
+  "examples": [
+    {
+      "id": 3,
+      "wordId": 1337,
+      "text": "東京都は来週から、新しい観光案内所を駅の近くに開くと発表しました。",
+      "surface": "観光案内所",
+      "start": 12,
+      "end": 17,
+      "translation": null,
+      "translationSource": null,
+      "translationPending": false,
+      "sourceId": 3,
+      "updatedAt": "2026-12-04T17:43:29.756Z",
+      "deletedAt": null
+    }
+  ],
+  "cards": [
+    {
+      "id": 5,
+      "wordId": 1337,
+      "userGrammarId": null,
+      "type": "recognition",
+      "dueAt": "2026-12-04T17:43:29.756Z",
+      "lastReviewAt": null,
+      "stability": 0,
+      "difficulty": 0,
+      "state": 0,
+      "scheduleStatus": "new",
+      "learningStep": 0,
+      "scheduledDays": 0,
+      "reps": 0,
+      "lapses": 0,
+      "suspended": false,
+      "updatedAt": "2026-12-04T17:43:29.756Z",
+      "deletedAt": null
+    },
+    {
+      "id": 6,
+      "wordId": 1337,
+      "userGrammarId": null,
+      "type": "recall",
+      "dueAt": "2026-12-04T17:43:29.756Z",
+      "lastReviewAt": null,
+      "stability": 0,
+      "difficulty": 0,
+      "state": 0,
+      "scheduleStatus": "new",
+      "learningStep": 0,
+      "scheduledDays": 0,
+      "reps": 0,
+      "lapses": 0,
+      "suspended": false,
+      "updatedAt": "2026-12-04T17:43:29.756Z",
+      "deletedAt": null
+    }
+  ],
+  "lookup": {
+    "entries": [
+      {
+        "jmdictId": 1782610,
+        "kanji": [
+          "観光案内所"
+        ],
+        "kana": [
+          "かんこうあんないじょ"
+        ],
+        "common": false,
+        "senses": [
+          {
+            "pos": [
+              "n"
+            ],
+            "en": [
+              "tourist information center",
+              "tourist information centre"
+            ],
+            "zh": [
+              "旅游信息中心",
+              "观光咨询处"
+            ]
+          }
+        ],
+        "wiktionaryZh": [],
+        "pitch": null,
+        "level": "beyond",
+        "levelEstimated": true,
+        "difficultyScore": 97.4
+      }
+    ],
+    "aiGloss": null,
+    "aiGlossPending": false,
+    "kanji": [
+      {
+        "literal": "観",
+        "on": [
+          "カン"
+        ],
+        "kun": [
+          "み.る",
+          "しめ.す"
+        ],
+        "meanings": [
+          "看",
+          "外观",
+          "样子",
+          "状态",
+          "观点"
+        ],
+        "grade": 4,
+        "strokes": 18,
+        "freq": 476,
+        "jlptOld": 2,
+        "radicals": [
+          "見",
+          "隹",
+          "矢",
+          "乞"
+        ]
+      },
+      {
+        "literal": "光",
+        "on": [
+          "コウ"
+        ],
+        "kun": [
+          "ひか.る",
+          "ひかり"
+        ],
+        "meanings": [
+          "光",
+          "光线"
+        ],
+        "grade": 2,
+        "strokes": 6,
+        "freq": 527,
+        "jlptOld": 3,
+        "radicals": [
+          "一",
+          "尚",
+          "儿"
+        ]
+      },
+      {
+        "literal": "案",
+        "on": [
+          "アン"
+        ],
+        "kun": [
+          "つくえ"
+        ],
+        "meanings": [
+          "计划",
+          "提案",
+          "草案",
+          "担忧",
+          "桌子"
+        ],
+        "grade": 4,
+        "strokes": 10,
+        "freq": 206,
+        "jlptOld": 2,
+        "radicals": [
+          "女",
+          "木",
+          "宀"
+        ]
+      },
+      {
+        "literal": "内",
+        "on": [
+          "ナイ",
+          "ダイ"
+        ],
+        "kun": [
+          "うち"
+        ],
+        "meanings": [
+          "内部",
+          "之间",
+          "家里",
+          "当中",
+          "内"
+        ],
+        "grade": 2,
+        "strokes": 4,
+        "freq": 44,
+        "jlptOld": 2,
+        "radicals": [
+          "人",
+          "冂"
+        ]
+      },
+      {
+        "literal": "所",
+        "on": [
+          "ショ"
+        ],
+        "kun": [
+          "ところ",
+          "-ところ",
+          "どころ",
+          "とこ"
+        ],
+        "meanings": [
+          "场所",
+          "范围"
+        ],
+        "grade": 3,
+        "strokes": 8,
+        "freq": 221,
+        "jlptOld": 3,
+        "radicals": [
+          "斤",
+          "戸",
+          "一",
+          "尸"
+        ]
+      }
+    ],
+    "examples": [
+      {
+        "ja": "観光案内所はどこですか。",
+        "zh": "遊客諮詢處在哪裡?"
+      },
+      {
+        "ja": "観光案内所はどこですか？",
+        "zh": "遊客諮詢處在哪裡?"
+      }
+    ]
+  }
+}

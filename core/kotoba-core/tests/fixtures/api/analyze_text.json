@@ -1,0 +1,1331 @@
+{
+  "source": null,
+  "text": "昨日、友達と一緒に新しいレストランへ行ったことがある。料理はとても美味しかったけれど、値段が高すぎて、あまり食べられなかった。日本語を勉強すればするほど、面白くなると思います。🍣を食べたい。",
+  "sentences": [
+    {
+      "text": "昨日、友達と一緒に新しいレストランへ行ったことがある。",
+      "start": 0,
+      "end": 27,
+      "tokens": [
+        {
+          "text": "昨日",
+          "start": 0,
+          "end": 2,
+          "clickable": true,
+          "lemma": "昨日",
+          "reading": "きのう",
+          "pos": "noun",
+          "verbClass": null,
+          "suru": false,
+          "proper": false,
+          "ruby": [
+            {
+              "t": "昨日",
+              "r": "きのう"
+            }
+          ],
+          "jmdictId": 1579260,
+          "level": "N5",
+          "levelEstimated": false,
+          "status": "new",
+          "wordId": null
+        },
+        {
+          "text": "、",
+          "start": 2,
+          "end": 3,
+          "clickable": false,
+          "lemma": null,
+          "reading": null,
+          "pos": null,
+          "verbClass": null,
+          "suru": false,
+          "proper": false,
+          "ruby": [
+            {
+              "t": "、"
+            }
+          ],
+          "jmdictId": null,
+          "level": null,
+          "levelEstimated": false,
+          "status": "new",
+          "wordId": null
+        },
+        {
+          "text": "友達",
+          "start": 3,
+          "end": 5,
+          "clickable": true,
+          "lemma": "友達",
+          "reading": "ともだち",
+          "pos": "noun",
+          "verbClass": null,
+          "suru": false,
+          "proper": false,
+          "ruby": [
+            {
+              "t": "友達",
+              "r": "ともだち"
+            }
+          ],
+          "jmdictId": 1540170,
+          "level": "N5",
+          "levelEstimated": false,
+          "status": "new",
+          "wordId": null
+        },
+        {
+          "text": "と",
+          "start": 5,
+          "end": 6,
+          "clickable": false,
+          "lemma": null,
+          "reading": null,
+          "pos": null,
+          "verbClass": null,
+          "suru": false,
+          "proper": false,
+          "ruby": [
+            {
+              "t": "と"
+            }
+          ],
+          "jmdictId": null,
+          "level": null,
+          "levelEstimated": false,
+          "status": "new",
+          "wordId": null
+        },
+        {
+          "text": "一緒",
+          "start": 6,
+          "end": 8,
+          "clickable": true,
+          "lemma": "一緒",
+          "reading": "いっしょ",
+          "pos": "noun",
+          "verbClass": null,
+          "suru": true,
+          "proper": false,
+          "ruby": [
+            {
+              "t": "一緒",
+              "r": "いっしょ"
+            }
+          ],
+          "jmdictId": 1163400,
+          "level": "N5",
+          "levelEstimated": false,
+          "status": "new",
+          "wordId": null
+        },
+        {
+          "text": "に",
+          "start": 8,
+          "end": 9,
+          "clickable": false,
+          "lemma": null,
+          "reading": null,
+          "pos": null,
+          "verbClass": null,
+          "suru": false,
+          "proper": false,
+          "ruby": [
+            {
+              "t": "に"
+            }
+          ],
+          "jmdictId": null,
+          "level": null,
+          "levelEstimated": false,
+          "status": "new",
+          "wordId": null
+        },
+        {
+          "text": "新しい",
+          "start": 9,
+          "end": 12,
+          "clickable": true,
+          "lemma": "新しい",
+          "reading": "あたらしい",
+          "pos": "i_adj",
+          "verbClass": null,
+          "suru": false,
+          "proper": false,
+          "ruby": [
+            {
+              "t": "新",
+              "r": "あたら"
+            },
+            {
+              "t": "しい"
+            }
+          ],
+          "jmdictId": 1361490,
+          "level": "N5",
+          "levelEstimated": false,
+          "status": "new",
+          "wordId": null
+        },
+        {
+          "text": "レストラン",
+          "start": 12,
+          "end": 17,
+          "clickable": true,
+          "lemma": "レストラン",
+          "reading": "れすとらん",
+          "pos": "noun",
+          "verbClass": null,
+          "suru": false,
+          "proper": false,
+          "ruby": [
+            {
+              "t": "レストラン"
+            }
+          ],
+          "jmdictId": 1145310,
+          "level": "N5",
+          "levelEstimated": false,
+          "status": "new",
+          "wordId": null
+        },
+        {
+          "text": "へ",
+          "start": 17,
+          "end": 18,
+          "clickable": false,
+          "lemma": null,
+          "reading": null,
+          "pos": null,
+          "verbClass": null,
+          "suru": false,
+          "proper": false,
+          "ruby": [
+            {
+              "t": "へ"
+            }
+          ],
+          "jmdictId": null,
+          "level": null,
+          "levelEstimated": false,
+          "status": "new",
+          "wordId": null
+        },
+        {
+          "text": "行った",
+          "start": 18,
+          "end": 21,
+          "clickable": true,
+          "lemma": "行く",
+          "reading": "いく",
+          "pos": "verb",
+          "verbClass": "godan",
+          "suru": false,
+          "proper": false,
+          "ruby": [
+            {
+              "t": "行",
+              "r": "い"
+            },
+            {
+              "t": "った"
+            }
+          ],
+          "jmdictId": 1578850,
+          "level": "N5",
+          "levelEstimated": false,
+          "status": "new",
+          "wordId": null
+        },
+        {
+          "text": "こと",
+          "start": 21,
+          "end": 23,
+          "clickable": true,
+          "lemma": "こと",
+          "reading": "こと",
+          "pos": "noun",
+          "verbClass": null,
+          "suru": false,
+          "proper": false,
+          "ruby": [
+            {
+              "t": "こと"
+            }
+          ],
+          "jmdictId": 1241450,
+          "level": "N2",
+          "levelEstimated": false,
+          "status": "new",
+          "wordId": null
+        },
+        {
+          "text": "が",
+          "start": 23,
+          "end": 24,
+          "clickable": false,
+          "lemma": null,
+          "reading": null,
+          "pos": null,
+          "verbClass": null,
+          "suru": false,
+          "proper": false,
+          "ruby": [
+            {
+              "t": "が"
+            }
+          ],
+          "jmdictId": null,
+          "level": null,
+          "levelEstimated": false,
+          "status": "new",
+          "wordId": null
+        },
+        {
+          "text": "ある",
+          "start": 24,
+          "end": 26,
+          "clickable": true,
+          "lemma": "ある",
+          "reading": "ある",
+          "pos": "verb",
+          "verbClass": "godan",
+          "suru": false,
+          "proper": false,
+          "ruby": [
+            {
+              "t": "ある"
+            }
+          ],
+          "jmdictId": 1296400,
+          "level": "N5",
+          "levelEstimated": false,
+          "status": "new",
+          "wordId": null
+        },
+        {
+          "text": "。",
+          "start": 26,
+          "end": 27,
+          "clickable": false,
+          "lemma": null,
+          "reading": null,
+          "pos": null,
+          "verbClass": null,
+          "suru": false,
+          "proper": false,
+          "ruby": [
+            {
+              "t": "。"
+            }
+          ],
+          "jmdictId": null,
+          "level": null,
+          "levelEstimated": false,
+          "status": "new",
+          "wordId": null
+        }
+      ],
+      "grammar": [
+        {
+          "grammarId": 31,
+          "level": "N5",
+          "pattern": "Noun と～",
+          "spans": [
+            [
+              5,
+              6
+            ]
+          ],
+          "display": "panel",
+          "status": "new",
+          "userGrammarId": null
+        },
+        {
+          "grammarId": 136,
+          "level": "N5",
+          "pattern": "～（場所）に～があります",
+          "spans": [
+            [
+              8,
+              9
+            ],
+            [
+              23,
+              26
+            ]
+          ],
+          "display": "highlight",
+          "status": "new",
+          "userGrammarId": null
+        },
+        {
+          "grammarId": 158,
+          "level": "N4",
+          "pattern": "Verb た ことがある",
+          "spans": [
+            [
+              20,
+              26
+            ]
+          ],
+          "display": "highlight",
+          "status": "new",
+          "userGrammarId": null
+        }
+      ]
+    },
+    {
+      "text": "料理はとても美味しかったけれど、値段が高すぎて、あまり食べられなかった。",
+      "start": 27,
+      "end": 63,
+      "tokens": [
+        {
+          "text": "料理",
+          "start": 27,
+          "end": 29,
+          "clickable": true,
+          "lemma": "料理",
+          "reading": "りょうり",
+          "pos": "noun",
+          "verbClass": null,
+          "suru": true,
+          "proper": false,
+          "ruby": [
+            {
+              "t": "料理",
+              "r": "りょうり"
+            }
+          ],
+          "jmdictId": 1554310,
+          "level": "N5",
+          "levelEstimated": false,
+          "status": "new",
+          "wordId": null
+        },
+        {
+          "text": "は",
+          "start": 29,
+          "end": 30,
+          "clickable": false,
+          "lemma": null,
+          "reading": null,
+          "pos": null,
+          "verbClass": null,
+          "suru": false,
+          "proper": false,
+          "ruby": [
+            {
+              "t": "は"
+            }
+          ],
+          "jmdictId": null,
+          "level": null,
+          "levelEstimated": false,
+          "status": "new",
+          "wordId": null
+        },
+        {
+          "text": "とても",
+          "start": 30,
+          "end": 33,
+          "clickable": true,
+          "lemma": "とても",
+          "reading": "とても",
+          "pos": "adverb",
+          "verbClass": null,
+          "suru": false,
+          "proper": false,
+          "ruby": [
+            {
+              "t": "とても"
+            }
+          ],
+          "jmdictId": 1008630,
+          "level": "N5",
+          "levelEstimated": false,
+          "status": "new",
+          "wordId": null
+        },
+        {
+          "text": "美味しかった",
+          "start": 33,
+          "end": 39,
+          "clickable": true,
+          "lemma": "美味しい",
+          "reading": "おいしい",
+          "pos": "i_adj",
+          "verbClass": null,
+          "suru": false,
+          "proper": false,
+          "ruby": [
+            {
+              "t": "美味",
+              "r": "おい"
+            },
+            {
+              "t": "しかった"
+            }
+          ],
+          "jmdictId": 1486650,
+          "level": "N5",
+          "levelEstimated": false,
+          "status": "new",
+          "wordId": null
+        },
+        {
+          "text": "けれど",
+          "start": 39,
+          "end": 42,
+          "clickable": false,
+          "lemma": null,
+          "reading": null,
+          "pos": null,
+          "verbClass": null,
+          "suru": false,
+          "proper": false,
+          "ruby": [
+            {
+              "t": "けれど"
+            }
+          ],
+          "jmdictId": null,
+          "level": null,
+          "levelEstimated": false,
+          "status": "new",
+          "wordId": null
+        },
+        {
+          "text": "、",
+          "start": 42,
+          "end": 43,
+          "clickable": false,
+          "lemma": null,
+          "reading": null,
+          "pos": null,
+          "verbClass": null,
+          "suru": false,
+          "proper": false,
+          "ruby": [
+            {
+              "t": "、"
+            }
+          ],
+          "jmdictId": null,
+          "level": null,
+          "levelEstimated": false,
+          "status": "new",
+          "wordId": null
+        },
+        {
+          "text": "値段",
+          "start": 43,
+          "end": 45,
+          "clickable": true,
+          "lemma": "値段",
+          "reading": "ねだん",
+          "pos": "noun",
+          "verbClass": null,
+          "suru": false,
+          "proper": false,
+          "ruby": [
+            {
+              "t": "値段",
+              "r": "ねだん"
+            }
+          ],
+          "jmdictId": 1600160,
+          "level": "N4",
+          "levelEstimated": false,
+          "status": "new",
+          "wordId": null
+        },
+        {
+          "text": "が",
+          "start": 45,
+          "end": 46,
+          "clickable": false,
+          "lemma": null,
+          "reading": null,
+          "pos": null,
+          "verbClass": null,
+          "suru": false,
+          "proper": false,
+          "ruby": [
+            {
+              "t": "が"
+            }
+          ],
+          "jmdictId": null,
+          "level": null,
+          "levelEstimated": false,
+          "status": "new",
+          "wordId": null
+        },
+        {
+          "text": "高",
+          "start": 46,
+          "end": 47,
+          "clickable": true,
+          "lemma": "高い",
+          "reading": "たかい",
+          "pos": "i_adj",
+          "verbClass": null,
+          "suru": false,
+          "proper": false,
+          "ruby": [
+            {
+              "t": "高",
+              "r": "たか"
+            }
+          ],
+          "jmdictId": 1283190,
+          "level": "N5",
+          "levelEstimated": false,
+          "status": "new",
+          "wordId": null
+        },
+        {
+          "text": "すぎ",
+          "start": 47,
+          "end": 49,
+          "clickable": true,
+          "lemma": "すぎる",
+          "reading": "すぎる",
+          "pos": "verb",
+          "verbClass": "ichidan",
+          "suru": false,
+          "proper": false,
+          "ruby": [
+            {
+              "t": "すぎ"
+            }
+          ],
+          "jmdictId": 1195970,
+          "level": "N4",
+          "levelEstimated": false,
+          "status": "new",
+          "wordId": null
+        },
+        {
+          "text": "て",
+          "start": 49,
+          "end": 50,
+          "clickable": false,
+          "lemma": null,
+          "reading": null,
+          "pos": null,
+          "verbClass": null,
+          "suru": false,
+          "proper": false,
+          "ruby": [
+            {
+              "t": "て"
+            }
+          ],
+          "jmdictId": null,
+          "level": null,
+          "levelEstimated": false,
+          "status": "new",
+          "wordId": null
+        },
+        {
+          "text": "、",
+          "start": 50,
+          "end": 51,
+          "clickable": false,
+          "lemma": null,
+          "reading": null,
+          "pos": null,
+          "verbClass": null,
+          "suru": false,
+          "proper": false,
+          "ruby": [
+            {
+              "t": "、"
+            }
+          ],
+          "jmdictId": null,
+          "level": null,
+          "levelEstimated": false,
+          "status": "new",
+          "wordId": null
+        },
+        {
+          "text": "あまり",
+          "start": 51,
+          "end": 54,
+          "clickable": true,
+          "lemma": "あまり",
+          "reading": "あまり",
+          "pos": "adverb",
+          "verbClass": null,
+          "suru": false,
+          "proper": false,
+          "ruby": [
+            {
+              "t": "あまり"
+            }
+          ],
+          "jmdictId": 1584930,
+          "level": "N5",
+          "levelEstimated": false,
+          "status": "new",
+          "wordId": null
+        },
+        {
+          "text": "食べられなかった",
+          "start": 54,
+          "end": 62,
+          "clickable": true,
+          "lemma": "食べる",
+          "reading": "たべる",
+          "pos": "verb",
+          "verbClass": "ichidan",
+          "suru": false,
+          "proper": false,
+          "ruby": [
+            {
+              "t": "食",
+              "r": "た"
+            },
+            {
+              "t": "べられなかった"
+            }
+          ],
+          "jmdictId": 1358280,
+          "level": "N5",
+          "levelEstimated": false,
+          "status": "new",
+          "wordId": null
+        },
+        {
+          "text": "。",
+          "start": 62,
+          "end": 63,
+          "clickable": false,
+          "lemma": null,
+          "reading": null,
+          "pos": null,
+          "verbClass": null,
+          "suru": false,
+          "proper": false,
+          "ruby": [
+            {
+              "t": "。"
+            }
+          ],
+          "jmdictId": null,
+          "level": null,
+          "levelEstimated": false,
+          "status": "new",
+          "wordId": null
+        }
+      ],
+      "grammar": [
+        {
+          "grammarId": 11,
+          "level": "N5",
+          "pattern": "A は B が〜",
+          "spans": [
+            [
+              29,
+              30
+            ],
+            [
+              45,
+              46
+            ]
+          ],
+          "display": "panel",
+          "status": "new",
+          "userGrammarId": null
+        },
+        {
+          "grammarId": 77,
+          "level": "N5",
+          "pattern": "～けど、～",
+          "spans": [
+            [
+              39,
+              42
+            ]
+          ],
+          "display": "highlight",
+          "status": "new",
+          "userGrammarId": null
+        },
+        {
+          "grammarId": 218,
+          "level": "N4",
+          "pattern": "～すぎる",
+          "spans": [
+            [
+              47,
+              49
+            ]
+          ],
+          "display": "highlight",
+          "status": "new",
+          "userGrammarId": null
+        },
+        {
+          "grammarId": 46,
+          "level": "N5",
+          "pattern": "Verb て～",
+          "spans": [
+            [
+              49,
+              50
+            ]
+          ],
+          "display": "panel",
+          "status": "new",
+          "userGrammarId": null
+        },
+        {
+          "grammarId": 62,
+          "level": "N5",
+          "pattern": "あまり～ありません",
+          "spans": [
+            [
+              51,
+              54
+            ],
+            [
+              58,
+              61
+            ]
+          ],
+          "display": "highlight",
+          "status": "new",
+          "userGrammarId": null
+        },
+        {
+          "grammarId": 199,
+          "level": "N4",
+          "pattern": "Verb られる",
+          "spans": [
+            [
+              56,
+              58
+            ]
+          ],
+          "display": "highlight",
+          "status": "new",
+          "userGrammarId": null
+        }
+      ]
+    },
+    {
+      "text": "日本語を勉強すればするほど、面白くなると思います。",
+      "start": 63,
+      "end": 88,
+      "tokens": [
+        {
+          "text": "日本語",
+          "start": 63,
+          "end": 66,
+          "clickable": true,
+          "lemma": "日本語",
+          "reading": "にっぽんご",
+          "pos": "noun",
+          "verbClass": null,
+          "suru": false,
+          "proper": true,
+          "ruby": [
+            {
+              "t": "日本",
+              "r": "にっぽん"
+            },
+            {
+              "t": "語",
+              "r": "ご"
+            }
+          ],
+          "parts": [
+            {
+              "text": "日本",
+              "start": 63,
+              "end": 65,
+              "clickable": true,
+              "lemma": "日本",
+              "reading": "にっぽん",
+              "pos": "noun",
+              "verbClass": null,
+              "suru": false,
+              "proper": true,
+              "ruby": [
+                {
+                  "t": "日本",
+                  "r": "にっぽん"
+                }
+              ],
+              "jmdictId": 1582710,
+              "level": "N3",
+              "levelEstimated": false,
+              "status": "new",
+              "wordId": null
+            },
+            {
+              "text": "語",
+              "start": 65,
+              "end": 66,
+              "clickable": true,
+              "lemma": "語",
+              "reading": "ご",
+              "pos": "noun",
+              "verbClass": null,
+              "suru": false,
+              "proper": false,
+              "ruby": [
+                {
+                  "t": "語",
+                  "r": "ご"
+                }
+              ],
+              "jmdictId": 1270910,
+              "level": "N3",
+              "levelEstimated": false,
+              "status": "new",
+              "wordId": null
+            }
+          ],
+          "jmdictId": 1464530,
+          "level": "N4",
+          "levelEstimated": true,
+          "status": "new",
+          "wordId": null
+        },
+        {
+          "text": "を",
+          "start": 66,
+          "end": 67,
+          "clickable": false,
+          "lemma": null,
+          "reading": null,
+          "pos": null,
+          "verbClass": null,
+          "suru": false,
+          "proper": false,
+          "ruby": [
+            {
+              "t": "を"
+            }
+          ],
+          "jmdictId": null,
+          "level": null,
+          "levelEstimated": false,
+          "status": "new",
+          "wordId": null
+        },
+        {
+          "text": "勉強すれ",
+          "start": 67,
+          "end": 71,
+          "clickable": true,
+          "lemma": "勉強",
+          "reading": "べんきょう",
+          "pos": "noun",
+          "verbClass": null,
+          "suru": true,
+          "proper": false,
+          "ruby": [
+            {
+              "t": "勉強",
+              "r": "べんきょう"
+            },
+            {
+              "t": "すれ"
+            }
+          ],
+          "jmdictId": 1512670,
+          "level": "N5",
+          "levelEstimated": false,
+          "status": "new",
+          "wordId": null
+        },
+        {
+          "text": "ば",
+          "start": 71,
+          "end": 72,
+          "clickable": false,
+          "lemma": null,
+          "reading": null,
+          "pos": null,
+          "verbClass": null,
+          "suru": false,
+          "proper": false,
+          "ruby": [
+            {
+              "t": "ば"
+            }
+          ],
+          "jmdictId": null,
+          "level": null,
+          "levelEstimated": false,
+          "status": "new",
+          "wordId": null
+        },
+        {
+          "text": "する",
+          "start": 72,
+          "end": 74,
+          "clickable": true,
+          "lemma": "する",
+          "reading": "する",
+          "pos": "verb",
+          "verbClass": "suru",
+          "suru": false,
+          "proper": false,
+          "ruby": [
+            {
+              "t": "する"
+            }
+          ],
+          "jmdictId": 1595910,
+          "level": "N5",
+          "levelEstimated": true,
+          "status": "new",
+          "wordId": null
+        },
+        {
+          "text": "ほど",
+          "start": 74,
+          "end": 76,
+          "clickable": false,
+          "lemma": null,
+          "reading": null,
+          "pos": null,
+          "verbClass": null,
+          "suru": false,
+          "proper": false,
+          "ruby": [
+            {
+              "t": "ほど"
+            }
+          ],
+          "jmdictId": null,
+          "level": null,
+          "levelEstimated": false,
+          "status": "new",
+          "wordId": null
+        },
+        {
+          "text": "、",
+          "start": 76,
+          "end": 77,
+          "clickable": false,
+          "lemma": null,
+          "reading": null,
+          "pos": null,
+          "verbClass": null,
+          "suru": false,
+          "proper": false,
+          "ruby": [
+            {
+              "t": "、"
+            }
+          ],
+          "jmdictId": null,
+          "level": null,
+          "levelEstimated": false,
+          "status": "new",
+          "wordId": null
+        },
+        {
+          "text": "面白く",
+          "start": 77,
+          "end": 80,
+          "clickable": true,
+          "lemma": "面白い",
+          "reading": "おもしろい",
+          "pos": "i_adj",
+          "verbClass": null,
+          "suru": false,
+          "proper": false,
+          "ruby": [
+            {
+              "t": "面白",
+              "r": "おもしろ"
+            },
+            {
+              "t": "く"
+            }
+          ],
+          "jmdictId": 1533580,
+          "level": "N5",
+          "levelEstimated": false,
+          "status": "new",
+          "wordId": null
+        },
+        {
+          "text": "なる",
+          "start": 80,
+          "end": 82,
+          "clickable": true,
+          "lemma": "なる",
+          "reading": "なる",
+          "pos": "verb",
+          "verbClass": "godan",
+          "suru": false,
+          "proper": false,
+          "ruby": [
+            {
+              "t": "なる"
+            }
+          ],
+          "jmdictId": 1611000,
+          "level": "N2",
+          "levelEstimated": false,
+          "status": "new",
+          "wordId": null
+        },
+        {
+          "text": "と",
+          "start": 82,
+          "end": 83,
+          "clickable": false,
+          "lemma": null,
+          "reading": null,
+          "pos": null,
+          "verbClass": null,
+          "suru": false,
+          "proper": false,
+          "ruby": [
+            {
+              "t": "と"
+            }
+          ],
+          "jmdictId": null,
+          "level": null,
+          "levelEstimated": false,
+          "status": "new",
+          "wordId": null
+        },
+        {
+          "text": "思います",
+          "start": 83,
+          "end": 87,
+          "clickable": true,
+          "lemma": "思う",
+          "reading": "おもう",
+          "pos": "verb",
+          "verbClass": "godan",
+          "suru": false,
+          "proper": false,
+          "ruby": [
+            {
+              "t": "思",
+              "r": "おも"
+            },
+            {
+              "t": "います"
+            }
+          ],
+          "jmdictId": 1589350,
+          "level": "N4",
+          "levelEstimated": false,
+          "status": "new",
+          "wordId": null
+        },
+        {
+          "text": "。",
+          "start": 87,
+          "end": 88,
+          "clickable": false,
+          "lemma": null,
+          "reading": null,
+          "pos": null,
+          "verbClass": null,
+          "suru": false,
+          "proper": false,
+          "ruby": [
+            {
+              "t": "。"
+            }
+          ],
+          "jmdictId": null,
+          "level": null,
+          "levelEstimated": false,
+          "status": "new",
+          "wordId": null
+        }
+      ],
+      "grammar": [
+        {
+          "grammarId": 351,
+          "level": "N3",
+          "pattern": "～ば～ほど",
+          "spans": [
+            [
+              71,
+              72
+            ],
+            [
+              74,
+              76
+            ]
+          ],
+          "display": "highlight",
+          "status": "new",
+          "userGrammarId": null
+        },
+        {
+          "grammarId": 141,
+          "level": "N4",
+          "pattern": "い-Adjective く する/なる",
+          "spans": [
+            [
+              77,
+              82
+            ]
+          ],
+          "display": "highlight",
+          "status": "new",
+          "userGrammarId": null
+        },
+        {
+          "grammarId": 237,
+          "level": "N4",
+          "pattern": "～と思う",
+          "spans": [
+            [
+              82,
+              85
+            ]
+          ],
+          "display": "highlight",
+          "status": "new",
+          "userGrammarId": null
+        }
+      ]
+    },
+    {
+      "text": "🍣を食べたい。",
+      "start": 88,
+      "end": 96,
+      "tokens": [
+        {
+          "text": "🍣",
+          "start": 88,
+          "end": 90,
+          "clickable": true,
+          "lemma": "🍣",
+          "reading": "すし",
+          "pos": "noun",
+          "verbClass": null,
+          "suru": false,
+          "proper": false,
+          "ruby": [
+            {
+              "t": "🍣",
+              "r": "すし"
+            }
+          ],
+          "jmdictId": null,
+          "level": null,
+          "levelEstimated": false,
+          "status": "new",
+          "wordId": null
+        },
+        {
+          "text": "を",
+          "start": 90,
+          "end": 91,
+          "clickable": false,
+          "lemma": null,
+          "reading": null,
+          "pos": null,
+          "verbClass": null,
+          "suru": false,
+          "proper": false,
+          "ruby": [
+            {
+              "t": "を"
+            }
+          ],
+          "jmdictId": null,
+          "level": null,
+          "levelEstimated": false,
+          "status": "new",
+          "wordId": null
+        },
+        {
+          "text": "食べたい",
+          "start": 91,
+          "end": 95,
+          "clickable": true,
+          "lemma": "食べる",
+          "reading": "たべる",
+          "pos": "verb",
+          "verbClass": "ichidan",
+          "suru": false,
+          "proper": false,
+          "ruby": [
+            {
+              "t": "食",
+              "r": "た"
+            },
+            {
+              "t": "べたい"
+            }
+          ],
+          "jmdictId": 1358280,
+          "level": "N5",
+          "levelEstimated": false,
+          "status": "new",
+          "wordId": null
+        },
+        {
+          "text": "。",
+          "start": 95,
+          "end": 96,
+          "clickable": false,
+          "lemma": null,
+          "reading": null,
+          "pos": null,
+          "verbClass": null,
+          "suru": false,
+          "proper": false,
+          "ruby": [
+            {
+              "t": "。"
+            }
+          ],
+          "jmdictId": null,
+          "level": null,
+          "levelEstimated": false,
+          "status": "new",
+          "wordId": null
+        }
+      ],
+      "grammar": []
+    }
+  ],
+  "difficulty": {
+    "coverage": 0,
+    "tokenCount": 23,
+    "distribution": {
+      "N5": 17,
+      "N4": 3,
+      "N3": 0,
+      "N2": 2,
+      "N1": 0,
+      "beyond": 1
+    },
+    "suggestedLevel": "N2",
+    "grammarCount": 12,
+    "grammarDistribution": {
+      "N5": 6,
+      "N4": 5,
+      "N3": 1,
+      "N2": 0,
+      "N1": 0,
+      "beyond": 0
+    },
+    "grammarSuggestedLevel": "N3",
+    "overallLevel": "N2"
+  }
+}

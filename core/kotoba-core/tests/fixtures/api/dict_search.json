@@ -1,0 +1,118 @@
+[
+  {
+    "jmdictId": 1358340,
+    "kanji": [
+      "食べ物",
+      "食べもの"
+    ],
+    "kana": [
+      "たべもの"
+    ],
+    "common": true,
+    "senses": [
+      {
+        "pos": [
+          "n"
+        ],
+        "en": [
+          "food"
+        ],
+        "zh": [
+          "食物",
+          "食品"
+        ]
+      }
+    ],
+    "wiktionaryZh": [],
+    "pitch": [
+      3,
+      2
+    ],
+    "level": "N5",
+    "levelEstimated": false,
+    "difficultyScore": 4.8
+  },
+  {
+    "jmdictId": 1358280,
+    "kanji": [
+      "食べる",
+      "喰べる"
+    ],
+    "kana": [
+      "たべる"
+    ],
+    "common": true,
+    "senses": [
+      {
+        "pos": [
+          "v1",
+          "vt"
+        ],
+        "en": [
+          "to eat"
+        ],
+        "zh": [
+          "吃",
+          "食用"
+        ]
+      },
+      {
+        "pos": [
+          "v1",
+          "vt"
+        ],
+        "en": [
+          "to live on (e.g. a salary)",
+          "to live off",
+          "to subsist on"
+        ],
+        "zh": [
+          "靠……生活",
+          "以……为生",
+          "依靠……维持生计"
+        ]
+      }
+    ],
+    "wiktionaryZh": [],
+    "pitch": [
+      2
+    ],
+    "level": "N5",
+    "levelEstimated": false,
+    "difficultyScore": 1.1
+  },
+  {
+    "jmdictId": 1358300,
+    "kanji": [
+      "食べ過ぎる",
+      "食べすぎる"
+    ],
+    "kana": [
+      "たべすぎる"
+    ],
+    "common": true,
+    "senses": [
+      {
+        "pos": [
+          "v1",
+          "vt"
+        ],
+        "en": [
+          "to overeat"
+        ],
+        "zh": [
+          "吃过量",
+          "吃太多"
+        ]
+      }
+    ],
+    "wiktionaryZh": [],
+    "pitch": [
+      4,
+      0
+    ],
+    "level": "N2",
+    "levelEstimated": true,
+    "difficultyScore": 56.2
+  }
+]

@@ -1,0 +1,7 @@
+{
+  "status": "ok",
+  "db": true,
+  "voicevox": false,
+  "llm": false,
+  "ocr": true
+}

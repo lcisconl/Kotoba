@@ -1,0 +1,306 @@
+{
+  "id": 1681,
+  "type": "ocr",
+  "status": "done",
+  "error": null,
+  "result": {
+    "source": {
+      "id": 20,
+      "type": "image",
+      "title": "native fixture",
+      "createdAt": "2026-12-05T06:39:27.626Z",
+      "charCount": 59,
+      "difficulty": {
+        "coverage": 0.0833,
+        "tokenCount": 12,
+        "distribution": {
+          "N5": 8,
+          "N4": 2,
+          "N3": 0,
+          "N2": 1,
+          "N1": 0,
+          "beyond": 1
+        },
+        "suggestedLevel": "beyond",
+        "grammarCount": 0,
+        "grammarDistribution": {
+          "N5": 0,
+          "N4": 0,
+          "N3": 0,
+          "N2": 0,
+          "N1": 0,
+          "beyond": 0
+        },
+        "grammarSuggestedLevel": null,
+        "overallLevel": "beyond"
+      },
+      "hasImage": true
+    },
+    "text": "今日はいい天気ですね\n東京都は新しい観光案内所を開きます\n私は毎日日本語を勉強しています\n外国人の旅行者が増えています",
+    "sentences": [
+      {
+        "text": "今日はいい天気ですね",
+        "start": 0,
+        "end": 10,
+        "tokens": [
+          {
+            "text": "今日",
+            "start": 0,
+            "end": 2,
+            "clickable": true,
+            "lemma": "今日",
+            "reading": "きょう",
+            "pos": "noun",
+            "verbClass": null,
+            "suru": false,
+            "proper": false,
+            "ruby": [
+              {
+                "t": "今日",
+                "r": "きょう"
+              }
+            ],
+            "jmdictId": 1579110,
+            "level": "N5",
+            "levelEstimated": false,
+            "status": "new",
+            "wordId": null,
+            "boxes": [
+              [
+                [
+                  248.2,
+                  41.2
+                ],
+                [
+                  279.8,
+                  41.1
+                ],
+                [
+                  280,
+                  129.4
+                ],
+                [
+                  248.4,
+                  129.5
+                ]
+              ]
+            ]
+          },
+          {
+            "text": "は",
+            "start": 2,
+            "end": 3,
+            "clickable": false,
+            "lemma": null,
+            "reading": null,
+            "pos": null,
+            "verbClass": null,
+            "suru": false,
+            "proper": false,
+            "ruby": [
+              {
+                "t": "は"
+              }
+            ],
+            "jmdictId": null,
+            "level": null,
+            "levelEstimated": false,
+            "status": "new",
+            "wordId": null
+          },
+          {
+            "text": "いい",
+            "start": 3,
+            "end": 5,
+            "clickable": true,
+            "lemma": "いい",
+            "reading": "いい",
+            "pos": "i_adj",
+            "verbClass": null,
+            "suru": false,
+            "proper": false,
+            "ruby": [
+              {
+                "t": "いい"
+              }
+            ],
+            "jmdictId": 2820690,
+            "level": "N5",
+            "levelEstimated": false,
+            "status": "new",
+            "wordId": null,
+            "boxes": [
+              [
+                [
+                  248.5,
+                  173.7
+                ],
+                [
+                  280.1,
+                  173.6
+                ],
+                [
+                  280.4,
+                  262
+                ],
+                [
+                  248.8,
+                  262
+                ]
+              ]
+            ]
+          },
+          {
+            "text": "天気です",
+            "start": 5,
+            "end": 9,
+            "clickable": true,
+            "lemma": "天気",
+            "reading": "てんき",
+            "pos": "noun",
+            "verbClass": null,
+            "suru": false,
+            "proper": false,
+            "ruby": [
+              {
+                "t": "天気",
+                "r": "てんき"
+              },
+              {
+                "t": "です"
+              }
+            ],
+            "jmdictId": 1438690,
+            "level": "N5",
+            "levelEstimated": false,
+            "status": "new",
+            "wordId": null,
+            "boxes": [
+              [
+                [
+                  248.8,
+                  262
+                ],
+                [
+                  280.4,
+                  262
+                ],
+                [
+                  280.8,
+                  438.6
+                ],
+                [
+                  249.2,
+                  438.7
+                ]
+              ]
+            ]
+          },
+          {
+            "text": "ね",
+            "start": 9,
+            "end": 10,
+            "clickable": false,
+            "lemma": null,
+            "reading": null,
+            "pos": null,
+            "verbClass": null,
+            "suru": false,
+            "proper": false,
+            "ruby": [
+              {
+                "t": "ね"
+              }
+            ],
+            "jmdictId": null,
+            "level": null,
+            "levelEstimated": false,
+            "status": "new",
+            "wordId": null
+          }
+        ],
+        "grammar": []
+      }
+    ],
+    "difficulty": {
+      "coverage": 0.0833,
+      "tokenCount": 12,
+      "distribution": {
+        "N5": 8,
+        "N4": 2,
+        "N3": 0,
+        "N2": 1,
+        "N1": 0,
+        "beyond": 1
+      },
+      "suggestedLevel": "beyond",
+      "grammarCount": 0,
+      "grammarDistribution": {
+        "N5": 0,
+        "N4": 0,
+        "N3": 0,
+        "N2": 0,
+        "N1": 0,
+        "beyond": 0
+      },
+      "grammarSuggestedLevel": null,
+      "overallLevel": "beyond"
+    },
+    "image": {
+      "width": 304,
+      "height": 800,
+      "lines": [
+        {
+          "box": [
+            [
+              248.2,
+              41.2
+            ],
+            [
+              279.8,
+              41.1
+            ],
+            [
+              280.9,
+              482.8
+            ],
+            [
+              249.3,
+              482.9
+            ]
+          ],
+          "text": "今日はいい天気ですね",
+          "start": 0,
+          "end": 10,
+          "vertical": true
+        },
+        {
+          "box": [
+            [
+              192.8,
+              41.7
+            ],
+            [
+              225.3,
+              41.8
+            ],
+            [
+              224.1,
+              758.3
+            ],
+            [
+              191.6,
+              758.2
+            ]
+          ],
+          "text": "東京都は新しい観光案内所を開きます",
+          "start": 11,
+          "end": 28,
+          "vertical": true
+        }
+      ]
+    }
+  },
+  "createdAt": "2026-12-05T06:39:27.629Z",
+  "updatedAt": "2026-12-05T06:39:29.734Z"
+}

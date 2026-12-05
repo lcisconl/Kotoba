@@ -1,0 +1,103 @@
+{
+  "entries": [
+    {
+      "jmdictId": 1358280,
+      "kanji": [
+        "食べる",
+        "喰べる"
+      ],
+      "kana": [
+        "たべる"
+      ],
+      "common": true,
+      "senses": [
+        {
+          "pos": [
+            "v1",
+            "vt"
+          ],
+          "en": [
+            "to eat"
+          ],
+          "zh": [
+            "吃",
+            "食用"
+          ]
+        },
+        {
+          "pos": [
+            "v1",
+            "vt"
+          ],
+          "en": [
+            "to live on (e.g. a salary)",
+            "to live off",
+            "to subsist on"
+          ],
+          "zh": [
+            "靠……生活",
+            "以……为生",
+            "依靠……维持生计"
+          ]
+        }
+      ],
+      "wiktionaryZh": [],
+      "pitch": [
+        2
+      ],
+      "level": "N5",
+      "levelEstimated": false,
+      "difficultyScore": 1.1
+    }
+  ],
+  "aiGloss": null,
+  "aiGlossPending": false,
+  "kanji": [
+    {
+      "literal": "食",
+      "on": [
+        "ショク",
+        "ジキ"
+      ],
+      "kun": [
+        "く.う",
+        "く.らう",
+        "た.べる",
+        "は.む"
+      ],
+      "meanings": [
+        "吃",
+        "食物"
+      ],
+      "grade": 2,
+      "strokes": 9,
+      "freq": 328,
+      "jlptOld": 4,
+      "radicals": [
+        "食"
+      ]
+    }
+  ],
+  "examples": [
+    {
+      "ja": "食べた？",
+      "zh": "吃了嗎？"
+    },
+    {
+      "ja": "食べる？",
+      "zh": "吃嗎？"
+    },
+    {
+      "ja": "食べたの？",
+      "zh": "吃了没。"
+    },
+    {
+      "ja": "食べ過ぎた。",
+      "zh": "我吃得太多了。"
+    },
+    {
+      "ja": "何を食べた？",
+      "zh": "我吃了什麼？"
+    }
+  ]
+}

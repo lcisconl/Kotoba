@@ -1,0 +1,33 @@
+{
+  "items": [
+    {
+      "id": 1337,
+      "lemma": "観光案内所",
+      "reading": "かんこうあんないしょ",
+      "pos": "noun",
+      "verbClass": null,
+      "suru": true,
+      "jmdictId": 1782610,
+      "status": "learning",
+      "tags": [],
+      "customMeaning": null,
+      "mnemonic": null,
+      "meaning": {
+        "source": "tomoshi",
+        "zh": [
+          "旅游信息中心",
+          "观光咨询处"
+        ],
+        "pending": false
+      },
+      "level": "beyond",
+      "levelEstimated": true,
+      "difficultyScore": 97.4,
+      "pitch": null,
+      "createdAt": "2026-12-04T17:43:29.756Z",
+      "updatedAt": "2026-12-04T17:43:29.756Z",
+      "deletedAt": null
+    }
+  ],
+  "nextCursor": null
+}
