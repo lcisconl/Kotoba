@@ -10,6 +10,10 @@ import java.util.TimeZone
 class KotobaApp : Application() {
     lateinit var core: KotobaCore
         private set
+    lateinit var model: AppModel
+        private set
+    lateinit var audio: AudioPlayer
+        private set
 
     override fun onCreate() {
         super.onCreate()
@@ -22,5 +26,7 @@ class KotobaApp : Application() {
             ),
             KeystoreSecureStore(this),
         )
+        model = AppModel(core, this)
+        audio = AudioPlayer(this, core)
     }
 }

@@ -162,6 +162,19 @@ pub fn ruby_from_reading(text: &str, reading: Option<&str>) -> Vec<RubySegment> 
         .collect()
 }
 
+/// Furigana segments of a word from lemma + reading, for the UIs (library rows, review cards,
+/// dictionary entries): see [`ruby_from_reading`].
+#[uniffi::export]
+pub fn word_ruby(text: String, reading: Option<String>) -> Vec<RubySegment> {
+    ruby_from_reading(&text, reading.as_deref())
+}
+
+/// Katakana → hiragana for the UIs (token sheet reading fallback): see [`to_hiragana`].
+#[uniffi::export]
+pub fn to_hiragana_text(text: String) -> String {
+    to_hiragana(&text)
+}
+
 /// Plain text of ruby segments (the base text without readings).
 pub fn ruby_text(segments: &[RubySegment]) -> String {
     segments.iter().map(|s| s.t.as_str()).collect()

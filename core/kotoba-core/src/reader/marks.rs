@@ -143,6 +143,12 @@ pub fn span_segments(text: &str, spans: &[Span]) -> Vec<ReaderTextSegment> {
     out
 }
 
+/// [`span_segments`] for the UIs (grammar examples with spans relative to their own text).
+#[uniffi::export]
+pub fn sentence_segments(text: String, spans: Vec<Span>) -> Vec<ReaderTextSegment> {
+    span_segments(&text, &spans)
+}
+
 /// Shifts absolute spans (offsets into the source text) to be relative to a sentence starting
 /// at `offset`. Offsets before the sentence clamp to 0 (the API has no negative offsets).
 pub fn relative_spans(spans: &[Span], offset: u32) -> Vec<Span> {
