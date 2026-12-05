@@ -101,7 +101,7 @@ async fn first_sync_is_full_and_stores_since() {
 
     // Second sync is incremental: `since` is the previous serverTime, the device id is stable.
     env.engine.sync_now(false).await;
-    let bodies = bodies.lock().unwrap();
+    let bodies = bodies.lock().unwrap().clone();
     assert_eq!(bodies[0]["since"], Value::Null);
     assert_eq!(bodies[1]["since"], json!("2026-12-05T04:00:00.000Z"));
     assert_eq!(bodies[0]["deviceId"], bodies[1]["deviceId"]);
