@@ -1,13 +1,15 @@
 //! Shared core of the native Kotoba client.
 //!
-//! Exposed to Kotlin (Android) and Swift (iOS) through UniFFI proc-macros. See docs/ffi.md for
-//! the FFI surface the UIs use and docs/architecture.md for the module layout.
+//! Exposed to Kotlin (Android) and Swift (iOS) through UniFFI proc-macros. The UIs talk to one
+//! object, [`KotobaCore`] (see docs/ffi.md for the FFI surface by screen and
+//! docs/architecture.md for the module layout).
 
-use std::sync::{Arc, OnceLock};
+use std::sync::OnceLock;
 
 uniffi::setup_scaffolding!();
 
 mod error;
+mod facade;
 mod http;
 
 pub mod api;
@@ -23,50 +25,16 @@ pub mod sync;
 pub mod text;
 
 pub use error::CoreError;
+pub use facade::{
+    AudioFile, CacheUsage, CoreConfig, KotobaCore, PollIntervals, PosInfo, StatsView, WordDetailView, WordListPage,
+    pos_from_entry, pos_from_jmdict, review_streak,
+};
 pub use model::Health;
 
 /// Version of the core library (Cargo package version).
 #[uniffi::export]
 pub fn core_version() -> String {
     env!("CARGO_PKG_VERSION").to_string()
-}
-
-/// Static configuration the platform passes when it creates the core.
-#[derive(Debug, Clone, uniffi::Record)]
-pub struct CoreConfig {
-    /// App-private directory for the SQLite database and caches (audio, images).
-    pub data_dir: String,
-    /// Human readable device name sent at login, e.g. "Pixel 7 (Android 16)".
-    pub device_name: String,
-    /// "android" | "ios".
-    pub platform: String,
-}
-
-/// The single entry point the UI talks to. One instance per process.
-#[derive(uniffi::Object)]
-pub struct KotobaCore {
-    config: CoreConfig,
-    http: reqwest::Client,
-}
-
-#[uniffi::export(async_runtime = "tokio")]
-impl KotobaCore {
-    #[uniffi::constructor]
-    pub fn new(config: CoreConfig) -> Result<Arc<Self>, CoreError> {
-        Ok(Arc::new(Self { http: http::build_client()?, config }))
-    }
-
-    pub fn config(&self) -> CoreConfig {
-        self.config.clone()
-    }
-
-    /// Unauthenticated health probe of a server base URL (used by the login screen).
-    pub async fn health(&self, server_url: String) -> Result<Health, CoreError> {
-        let base = http::normalize_base_url(&server_url)?;
-        let res = self.http.get(format!("{base}/api/health")).send().await?;
-        let res = http::check(res).await?;
-        Ok(res.json::<Health>().await?)
-    }
 }
 
 /// Process-wide rustls crypto provider (ring); installed once before the first client is built.

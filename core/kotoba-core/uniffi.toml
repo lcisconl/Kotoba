@@ -7,3 +7,11 @@ module_name = "KotobaCore"
 ffi_module_name = "KotobaCoreFFI"
 ffi_module_filename = "KotobaCoreFFI"
 generate_module_map = true
+
+# `Job` would clash with kotlinx.coroutines.Job in the generated Kotlin file (it imports
+# kotlinx.coroutines.*); use the same name in Swift for consistency.
+[bindings.kotlin.rename]
+Job = "ServerJob"
+
+[bindings.swift.rename]
+Job = "ServerJob"

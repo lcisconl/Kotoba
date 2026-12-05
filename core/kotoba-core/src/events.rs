@@ -22,6 +22,9 @@ pub enum CoreEvent {
     SyncStatusChanged { status: SyncStatus },
     /// Local review data changed (grading, undo, sync): review counts should be reloaded.
     ReviewDataChanged,
+    /// Words, grammar or sources changed through this device (add / edit / delete / mark
+    /// known): word, grammar, source and level lists should be reloaded.
+    LibraryChanged,
 }
 
 /// Implemented by the platform (Kotlin / Swift) to receive [`CoreEvent`]s.

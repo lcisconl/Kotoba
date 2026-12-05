@@ -42,29 +42,6 @@ pub(crate) fn normalize_base_url(input: &str) -> Result<String, CoreError> {
     Ok(s)
 }
 
-#[derive(serde::Deserialize)]
-struct Problem {
-    title: Option<String>,
-    detail: Option<String>,
-    code: Option<String>,
-}
-
-/// Maps non-2xx responses to `CoreError::Server` using the problem+json body when present.
-pub(crate) async fn check(res: reqwest::Response) -> Result<reqwest::Response, CoreError> {
-    let status = res.status();
-    if status.is_success() {
-        return Ok(res);
-    }
-    let body = res.text().await.unwrap_or_default();
-    let p: Option<Problem> = serde_json::from_str(&body).ok();
-    Err(CoreError::Server {
-        status: status.as_u16(),
-        code: p.as_ref().and_then(|p| p.code.clone()),
-        title: p.as_ref().and_then(|p| p.title.clone()).unwrap_or_else(|| status.to_string()),
-        detail: p.and_then(|p| p.detail),
-    })
-}
-
 #[cfg(test)]
 mod tests {
     use super::normalize_base_url as n;

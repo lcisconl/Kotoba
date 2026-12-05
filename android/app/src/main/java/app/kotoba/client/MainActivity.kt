@@ -46,7 +46,7 @@ class MainActivity : ComponentActivity() {
                         Button(onClick = {
                             scope.launch {
                                 result = try {
-                                    core.health(url).toString()
+                                    core.checkServer(url).toString()
                                 } catch (e: CoreException) {
                                     "错误：${e.message}"
                                 }

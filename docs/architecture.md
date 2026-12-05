@@ -48,7 +48,7 @@ document says otherwise. The server is `G:\Kotoba\server` (C# .NET 10); its `doc
 | `text` | Kana/kanji utilities, ruby helpers, UTF-16 <-> UTF-8 conversion. | `src/utils/kana.ts` |
 | `media` | Audio cache (download TTS wav with auth to `<data_dir>/cache/audio`, keyed like the Expo app, size + clear), authenticated image bytes (source images) with disk cache, image preprocessing for OCR upload (EXIF orientation, max side, JPEG q 0.9 like the Expo app), CSV/Anki export download to a file the UI shares. | `src/features/audio/*`, `src/api/useAuthedImageSource.ts`, `src/api/files.ts`, `app/import/image.tsx` |
 | `session` | Server URL, tokens (via `SecureStore`), current user + settings cache, login/register/logout, clearing local data on account switch, device id. | `src/state/session.ts`, `src/auth/*`, `src/api/config.ts` |
-| `ffi` (lib.rs + `facade.rs`) | The `KotobaCore` object and the foreign traits. The **only** API the UIs use; documented in `docs/ffi.md`. | - |
+| `facade` (`facade/*.rs`) + `events` | The `KotobaCore` object (methods grouped by screen: `mod.rs` session/settings/sync, `reading.rs`, `library.rs`, `review.rs`, `media.rs`, `admin.rs`), the `CoreListener` / `SecureStore` foreign traits and `CoreEvent`. The **only** API the UIs use; documented in `docs/ffi.md`. | - |
 
 Errors: one `CoreError` enum (`Network`, `Server{status, code, title, detail}`, `Unauthorized`,
 `InvalidInput`, `Storage`, `Internal`) with `reason` fields (not `message`, which clashes with
