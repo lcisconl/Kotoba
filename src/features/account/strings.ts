@@ -1,0 +1,157 @@
+import type { JobStatus, JobType } from '@/api/types';
+
+/**
+ * Strings used only by the account feature (login, me, settings, sessions, admin, about).
+ * Shared vocabulary stays in '@/i18n/zh'.
+ */
+export const accountStrings = {
+  login: {
+    subtitle: '日语阅读 · 生词本 · 间隔复习',
+    checking: '正在连接…',
+    serverOk: (version: string) => `已连接到服务器${version}`,
+    services: '服务状态',
+    deviceName: '设备名称',
+    deviceNameHint: '会显示在「登录设备」列表中，可在那里移除不用的设备',
+    showPassword: '显示密码',
+    usernameInvalid: '用户名需为 3–32 位字母、数字或 _ . -',
+    passwordTooShort: '密码至少 8 位',
+    passwordTooLong: '密码最多 128 位',
+    inviteHint: '向服务器管理员索取邀请码',
+  },
+
+  health: {
+    db: '数据库',
+    voicevox: '语音合成',
+    llm: 'AI 释义',
+    ocr: '文字识别',
+    ok: '正常',
+    down: '不可用',
+  },
+
+  me: {
+    account: '账号',
+    learning: '学习',
+    data: '数据',
+    other: '其他',
+    stats: '学习统计',
+    levels: '等级进度',
+    exportCsvHint: '单词、读音、释义、例句和标签（Excel 可直接打开）',
+    exportAnkiHint: '含认读 / 回忆两种卡片的 .apkg 牌组',
+    exportStartedWeb: '已开始下载',
+    exportFailed: '导出失败',
+    adminHint: '邀请码、用户、任务和服务器状态',
+    sessionsHint: '查看并移除已登录的设备',
+    changePasswordHint: '修改后其他设备可能需要重新登录',
+    aboutHint: '版本与数据来源许可',
+    settingsHint: '我的水平、发音人、每日新卡和卡片类型',
+    syncPending: (n: number) => `${n} 条复习记录待同步`,
+    syncUpToDate: '复习记录已全部同步',
+  },
+
+  settings: {
+    reading: '阅读',
+    review: '复习',
+    audio: '发音',
+    storage: '存储',
+    myLevelUnset: '未设置',
+    myLevelUnsetHint: '未设置时，所有生词都会高亮',
+    myLevelCurrent: (level: string) => `${level} 以下的生词只做淡色标记，${level} 及以上的生词会高亮`,
+    furiganaHint: '打开文章和复习卡片时默认显示假名注音',
+    dailyNewLimitHint: '每天最多引入的新卡片数量（0 表示暂停新卡）',
+    dailyNewLimitValue: (n: number) => `${n} 张`,
+    decrease: '减少',
+    increase: '增加',
+    cardTypesAtLeastOne: '至少保留一种卡片类型',
+    voiceCurrent: '当前发音人',
+    voiceChoose: '选择发音人',
+    voiceNotLoaded: '发音人列表尚未加载',
+    voicePreview: '试听',
+    voicePreviewOf: (name: string) => `试听 ${name}`,
+    voicePreviewFailed: '试听失败，请检查服务器连接',
+    voiceSample: 'こんにちは。今日も一緒に日本語を勉強しましょう。',
+    voiceSelected: '已选择',
+    voiceSearchPlaceholder: '搜索角色或风格',
+    audioCache: '音频缓存',
+    audioCacheSize: (size: string) => `已缓存 ${size}`,
+    audioCacheWeb: '网页版的音频只缓存在当前页面中',
+    saveFailed: '设置保存失败',
+  },
+
+  sessions: {
+    empty: '没有登录中的设备',
+    createdAt: (when: string) => `登录于 ${when}`,
+    revokeOthers: '移除其他所有设备',
+    revokeOthersConfirm: (n: number) => `将移除其他 ${n} 台设备，它们需要重新登录。`,
+    revokeCurrentHint: '本设备可在「我的」页面退出登录',
+    revoked: '已移除',
+  },
+
+  password: {
+    title: '修改密码',
+    wrongOld: '当前密码不正确',
+    sameAsOld: '新密码不能与当前密码相同',
+  },
+
+  admin: {
+    forbidden: '需要管理员权限',
+    forbiddenHint: '只有管理员可以访问此页面',
+    overview: '概况',
+    users: '用户',
+    words: '单词',
+    sources: '文章',
+    disk: '磁盘占用',
+    diskValue: (mb: number) => `${mb.toLocaleString()} MB`,
+    queueEmpty: '队列为空',
+    services: '服务状态',
+    inviteCreated: '邀请码已生成并复制',
+    inviteCreatedNoCopy: '邀请码已生成',
+    inviteExpired: '已过期',
+    inviteUsedUp: '已用完',
+    inviteDeleteConfirm: (code: string) => `删除邀请码 ${code}？已注册的用户不受影响。`,
+    invitesEmpty: '还没有邀请码',
+    inviteShareMessage: (code: string) => `Kotoba 邀请码：${code}`,
+    days: (n: number) => `${n} 天`,
+    times: (n: number) => `${n} 次`,
+    copyFailed: '无法写入剪贴板，请手动复制',
+    usersEmpty: '没有用户',
+    you: '我',
+    createdAt: (when: string) => `注册于 ${when}`,
+    storageQuota: (mb: number) => `存储 ${mb} MB`,
+    ocrQuota: (used: number, max: number) => `今日 OCR ${used}/${max}`,
+    editQuota: '修改配额',
+    quotaInvalid: '请输入非负整数',
+    disableConfirm: (name: string) => `停用 ${name}？该用户将无法登录和同步。`,
+    enableConfirm: (name: string) => `重新启用 ${name}？`,
+    makeAdminConfirm: (name: string) => `将 ${name} 设为管理员？管理员可以管理所有用户和邀请码。`,
+    makeUserConfirm: (name: string) => `取消 ${name} 的管理员权限？`,
+    selfLocked: '不能修改自己的角色或停用自己',
+    jobsEmpty: '没有任务',
+    jobId: (id: number) => `#${id}`,
+    jobUpdated: (when: string) => `更新于 ${when}`,
+  },
+
+  about: {
+    tagline: '为中文母语者打造的日语阅读与生词复习工具',
+    license: '许可',
+    usage: '用途',
+    openLink: '打开链接',
+    voiceCharacters: '本服务器提供的 VOICEVOX 角色',
+    voiceCharactersEmpty: '发音人列表尚未加载',
+    shareAlike: '依据各数据的许可条款，Kotoba 对这些数据的改编（如中文释义、等级与难度估计）同样以相同许可提供。',
+    server: '服务器',
+  },
+} as const;
+
+/** Labels for admin job lists (the shared zh.jobStatus says 识别中, which only fits OCR). */
+export const jobTypeLabel: Record<JobType, string> = {
+  ocr: 'OCR 识别',
+  ai_gloss: 'AI 释义',
+  translate: '例句翻译',
+};
+
+export const adminJobStatusLabel: Record<JobStatus, string> = {
+  queued: '排队中',
+  running: '运行中',
+  done: '已完成',
+  failed: '失败',
+};
