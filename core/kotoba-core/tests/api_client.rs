@@ -585,3 +585,90 @@ async fn lookup_rerequests_while_ai_gloss_pending() {
     assert!(!result.ai_gloss_pending);
     assert_eq!(result.ai_gloss.unwrap().zh, vec!["东京".to_string()]);
 }
+
+// ---------------------------------------------------------------------------------------------
+// Refresh robustness
+// ---------------------------------------------------------------------------------------------
+
+/// `on_user_updated` panics the first `panics` times, like a Kotlin exception thrown through a
+/// UniFFI callback.
+struct PanickyEvents {
+    panics: AtomicU32,
+}
+
+impl AuthEvents for PanickyEvents {
+    fn on_auth_lost(&self) {}
+    fn on_user_updated(&self, _user: &User) {
+        if self.panics.load(Ordering::SeqCst) > 0 {
+            self.panics.fetch_sub(1, Ordering::SeqCst);
+            panic!("Callback interface failure: simulated");
+        }
+    }
+}
+
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn a_panic_in_the_refresh_task_does_not_wedge_later_refreshes() {
+    let server = MockServer::start().await;
+    Mock::given(method("POST")).and(path("/api/auth/refresh")).respond_with(ok_json(auth_json("acc2", "r2"))).mount(&server).await;
+    let store = Arc::new(MemoryTokenStore::new(Some(tokens("acc1", Some(-1), "r1"))));
+    let api = ApiClient::new(Some(&server.uri()), "UTC", store.clone()).unwrap();
+    api.set_auth_events(Some(Arc::new(PanickyEvents { panics: AtomicU32::new(1) })));
+    let first = api.refresh_access_token().await;
+    assert!(matches!(first, Err(CoreError::Internal { .. })), "{first:?}");
+    let second = api.refresh_access_token().await;
+    assert_eq!(second.unwrap(), "acc2", "a new refresh runs instead of the dead flight");
+}
+
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn logout_during_a_refresh_stays_logged_out_and_revokes_the_rotated_token() {
+    let server = MockServer::start().await;
+    Mock::given(method("POST"))
+        .and(path("/api/auth/refresh"))
+        .and(body_json(json!({"refreshToken": "r1"})))
+        .respond_with(ok_json(auth_json("acc2", "r2")).set_delay(Duration::from_millis(400)))
+        .expect(1)
+        .mount(&server)
+        .await;
+    Mock::given(method("POST")).and(path("/api/auth/logout")).respond_with(ResponseTemplate::new(204)).mount(&server).await;
+    Mock::given(path("/api/me")).respond_with(ok_json(user_json())).mount(&server).await;
+    let f = fixture(&server, Some(tokens("acc1", Some(-1), "r1")));
+    let api = f.api.clone();
+    let me = tokio::spawn(async move { api.me().await });
+    tokio::time::sleep(Duration::from_millis(100)).await;
+    f.api.logout().await.unwrap();
+    assert!(!f.api.has_session().unwrap());
+    let res = me.await.unwrap();
+    assert!(matches!(res, Err(CoreError::Unauthorized)), "{res:?}");
+    assert!(!f.api.has_session().unwrap(), "the finished refresh must not bring the session back");
+    assert!(f.store.load().unwrap().is_none());
+    assert_eq!(f.events.users.load(Ordering::SeqCst), 0);
+    // Both the original and the rotated refresh token were revoked.
+    let revoked: Vec<String> = server
+        .received_requests()
+        .await
+        .unwrap()
+        .iter()
+        .filter(|r| r.url.path() == "/api/auth/logout")
+        .map(|r| serde_json::from_slice::<Value>(&r.body).unwrap()["refreshToken"].as_str().unwrap().to_owned())
+        .collect();
+    assert!(revoked.contains(&"r1".to_owned()) && revoked.contains(&"r2".to_owned()), "{revoked:?}");
+}
+
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn a_login_during_a_refresh_keeps_the_new_session() {
+    let server = MockServer::start().await;
+    Mock::given(method("POST"))
+        .and(path("/api/auth/refresh"))
+        .respond_with(ok_json(auth_json("acc2", "r2")).set_delay(Duration::from_millis(400)))
+        .mount(&server)
+        .await;
+    Mock::given(method("POST")).and(path("/api/auth/login")).respond_with(ok_json(auth_json("accL", "rL"))).mount(&server).await;
+    Mock::given(method("POST")).and(path("/api/auth/logout")).respond_with(ResponseTemplate::new(204)).mount(&server).await;
+    let f = fixture(&server, Some(tokens("acc1", Some(-1), "r1")));
+    let api = f.api.clone();
+    let refresh = tokio::spawn(async move { api.refresh_access_token().await });
+    tokio::time::sleep(Duration::from_millis(100)).await;
+    f.api.login("alice", "password-1", "test").await.unwrap();
+    assert!(matches!(refresh.await.unwrap(), Err(CoreError::Unauthorized)));
+    assert_eq!(f.store.load().unwrap().unwrap().refresh_token, "rL");
+}

@@ -52,7 +52,12 @@ impl EventHub {
     pub fn emit(&self, event: CoreEvent) {
         let listener = self.listener.read().unwrap_or_else(|p| p.into_inner()).clone();
         if let Some(l) = listener {
-            l.on_event(event);
+            // A Kotlin / Swift exception in the listener arrives as a panic (UniFFI callback
+            // failure); it must not unwind through core code such as the token refresh.
+            let delivered = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| l.on_event(event)));
+            if delivered.is_err() {
+                log::error!("the event listener failed");
+            }
         }
     }
 }

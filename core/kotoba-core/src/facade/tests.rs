@@ -184,3 +184,135 @@ async fn adding_a_word_caches_it_and_announces_the_change() {
     assert_eq!(env.core.store.get_word(4242).await.unwrap().unwrap().status, crate::model::WordStatus::Known);
     assert!(env.events.count(|e| matches!(e, CoreEvent::LibraryChanged)) > 0);
 }
+
+/// Mounts login + sync on `server` and signs `core` in there (a server / account switch).
+async fn login_to(core: &KotobaCore, server: &MockServer) {
+    let mut auth = fixture("auth_result.json");
+    auth["accessTokenExpiresAt"] = json!(format_iso_ms(now_ms() + 3_600_000));
+    Mock::given(method("POST")).and(path("/api/auth/login")).respond_with(ResponseTemplate::new(200).set_body_json(auth)).mount(server).await;
+    Mock::given(method("POST")).and(path("/api/sync")).respond_with(ResponseTemplate::new(200).set_body_json(fixture("sync_full.json"))).mount(server).await;
+    core.login(server.uri(), "bob".into(), "password-1".into()).await.unwrap();
+}
+
+#[tokio::test]
+async fn offline_word_list_fallback_only_answers_the_first_page() {
+    let env = signed_in_and_synced().await;
+    go_offline(&env).await;
+    let first = env.core.list_words(WordsQuery::default()).await.unwrap();
+    assert!(first.offline && !first.items.is_empty());
+    // A load-more page must not append the local rows to the server pages already shown.
+    let more = env.core.list_words(WordsQuery { cursor: Some("30".into()), ..Default::default() }).await;
+    assert!(matches!(more, Err(CoreError::Network { .. })), "{more:?}");
+}
+
+#[tokio::test]
+async fn a_failed_status_follow_up_still_announces_the_added_word() {
+    let env = signed_in_and_synced().await;
+    let mut word = fixture("sync_full.json")["words"][0].clone();
+    word["id"] = json!(4343);
+    word["status"] = json!("learning");
+    Mock::given(method("POST")).and(path("/api/words")).respond_with(ResponseTemplate::new(201).set_body_json(word)).mount(&env.server).await;
+    Mock::given(method("PATCH")).and(path("/api/words/4343")).respond_with(ResponseTemplate::new(503)).mount(&env.server).await;
+    let before = env.events.count(|e| matches!(e, CoreEvent::LibraryChanged));
+    let body = crate::model::AddWord {
+        lemma: "犬".into(),
+        reading: "いぬ".into(),
+        pos: crate::model::PosCategory::Noun,
+        verb_class: None,
+        suru: Some(false),
+        jmdict_id: None,
+        sentence: None,
+        tags: None,
+        card_types: None,
+    };
+    let res = env.core.add_word_with_status(body, crate::model::WordStatus::Known).await;
+    assert!(matches!(res, Err(CoreError::Server { status: 503, .. })), "{res:?}");
+    assert!(env.events.count(|e| matches!(e, CoreEvent::LibraryChanged)) > before, "the add was announced");
+    assert!(env.core.store.get_word(4343).await.unwrap().is_some(), "the added word is cached");
+}
+
+#[tokio::test]
+async fn cached_audio_never_waits_for_the_voice_list() {
+    let env = signed_in_and_synced().await;
+    Mock::given(method("GET"))
+        .and(path("/api/tts/voices"))
+        .respond_with(ResponseTemplate::new(503).set_delay(Duration::from_millis(1500)))
+        .mount(&env.server)
+        .await;
+    Mock::given(method("GET"))
+        .and(path("/api/tts/word/7"))
+        .respond_with(ResponseTemplate::new(200).set_body_bytes(vec![1u8; 64]))
+        .mount(&env.server)
+        .await;
+    let target = crate::media::AudioTarget::Word { word_id: 7, text: "猫".into(), reading: Some("ねこ".into()) };
+    for _ in 0..2 {
+        let started = std::time::Instant::now();
+        let file = env.core.audio_file(target.clone()).await.unwrap();
+        assert!(started.elapsed() < Duration::from_millis(1000), "audio delayed by /tts/voices: {:?}", started.elapsed());
+        assert_eq!(file.credit, None, "no list known yet");
+    }
+}
+
+#[tokio::test]
+async fn voices_are_cached_per_server_and_used_for_credits() {
+    let env = signed_in_and_synced().await;
+    Mock::given(method("GET"))
+        .and(path("/api/tts/voices"))
+        .respond_with(ResponseTemplate::new(200).set_body_json(fixture("tts_voices.json")))
+        .expect(1)
+        .mount(&env.server)
+        .await;
+    Mock::given(method("GET"))
+        .and(path("/api/tts/word/7"))
+        .respond_with(ResponseTemplate::new(200).set_body_bytes(vec![1u8; 64]))
+        .mount(&env.server)
+        .await;
+    let first = env.core.list_voices().await.unwrap();
+    assert_eq!(first.len(), 3);
+    assert_eq!(env.core.list_voices().await.unwrap(), first, "served from the cache");
+    let target = crate::media::AudioTarget::Word { word_id: 7, text: "猫".into(), reading: Some("ねこ".into()) };
+    assert_eq!(env.core.audio_file(target).await.unwrap().credit.as_deref(), Some("VOICEVOX:ずんだもん"));
+
+    // Another server: its own list, never the previous server's.
+    let other = MockServer::start().await;
+    Mock::given(method("GET"))
+        .and(path("/api/tts/voices"))
+        .respond_with(ResponseTemplate::new(200).set_body_json(json!([{"id": 3, "speaker": "春日部つむぎ", "style": "ノーマル"}])))
+        .mount(&other)
+        .await;
+    login_to(&env.core, &other).await;
+    let voices = env.core.list_voices().await.unwrap();
+    assert_eq!(voices.len(), 1);
+    assert_eq!(voices[0].speaker, "春日部つむぎ");
+
+    // Offline on that server: the last list of that server.
+    drop(other);
+    assert_eq!(env.core.voices.known().await.unwrap()[0].speaker, "春日部つむぎ");
+}
+
+#[tokio::test]
+async fn source_images_are_not_shared_between_servers() {
+    let env = signed_in_and_synced().await;
+    Mock::given(method("GET"))
+        .and(path("/api/sources/12/image"))
+        .respond_with(ResponseTemplate::new(200).insert_header("content-type", "image/png").set_body_bytes(b"server-one".to_vec()))
+        .mount(&env.server)
+        .await;
+    let a = env.core.source_image(12).await.unwrap();
+    assert_eq!(std::fs::read(&a).unwrap(), b"server-one");
+
+    let other = MockServer::start().await;
+    Mock::given(method("GET"))
+        .and(path("/api/sources/12/image"))
+        .respond_with(ResponseTemplate::new(200).insert_header("content-type", "image/png").set_body_bytes(b"server-two".to_vec()))
+        .mount(&other)
+        .await;
+    login_to(&env.core, &other).await;
+    let b = env.core.source_image(12).await.unwrap();
+    assert_ne!(a, b);
+    assert_eq!(std::fs::read(&b).unwrap(), b"server-two");
+    // Both live under the one images directory (cache size / clear cover them).
+    assert_eq!(env.core.cache_usage().image_bytes, 20);
+    env.core.clear_cache().unwrap();
+    assert_eq!(env.core.cache_usage().image_bytes, 0);
+}

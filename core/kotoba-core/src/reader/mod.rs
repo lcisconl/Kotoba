@@ -29,7 +29,7 @@ use crate::model::{
 
 pub use document::{
     ReaderDocument, ReaderGrammarChip, ReaderOptions, ReaderParagraph, ReaderPiece, ReaderSentence, ReaderSummary,
-    ReaderToken, ReaderUnderline, ReaderUnit, TokenTap,
+    ReaderToken, ReaderUnderline, ReaderUnit, TokenTap, is_line_end_prohibited, is_line_start_prohibited,
 };
 pub use image::{ReaderImageLayer, ReaderOverlay, image_layer};
 pub use look::{

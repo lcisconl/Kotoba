@@ -102,6 +102,7 @@ object Zh {
         const val checking = "正在连接…"
         fun serverOk(version: String) = "已连接到服务器$version"
         const val usernameInvalid = "用户名需为 3–32 位字母、数字或 _ . -"
+        const val serverUrlInvalid = "服务器地址格式不正确"
         const val passwordTooShort = "密码至少 8 位"
         const val passwordTooLong = "密码最多 128 位"
         const val inviteHint = "向服务器管理员索取邀请码"
@@ -687,6 +688,7 @@ object Zh {
             "not_found" to "内容不存在或已被删除",
             "validation" to "输入内容不符合要求",
             "ocr_failed" to "文字识别失败",
+            "server_url_missing" to "请先设置服务器地址",
         )
         const val network = "网络连接失败，请检查服务器地址和网络"
         const val server = "服务器出错了"
@@ -710,7 +712,8 @@ fun errorMessage(e: Throwable): String = when (e) {
             else -> Zh.Errors.server
         }
     }
-    is CoreException.InvalidInput -> e.reason
+    is CoreException.InvalidInput ->
+        if (e.reason == "invalid_server_url") Zh.Auth.serverUrlInvalid else Zh.Errors.forCode(e.reason) ?: e.reason
     is CoreException.Storage -> e.reason
     is CoreException.Internal -> e.reason
     else -> e.message ?: Zh.Errors.unknown

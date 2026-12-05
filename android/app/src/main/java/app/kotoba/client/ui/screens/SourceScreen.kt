@@ -279,19 +279,35 @@ private fun Paragraph(
     onSplit: (String) -> Unit,
 ) {
     val c = Kotoba.colors
-    FlowRow(Modifier.fillMaxWidth().padding(top = if (p.continued) 0.dp else 14.dp), itemVerticalAlignment = Alignment.Bottom) {
+    // Kinsoku: a unit flagged noBreakBefore stays on the line of the unit before it, so units are
+    // grouped and the FlowRow only wraps between groups.
+    val groups = remember(p) {
+        val out = mutableListOf<MutableList<ReaderUnit>>()
         p.sentences.forEach { s ->
             s.units.forEach { u ->
-                when (u) {
-                    is ReaderUnit.Gap -> u.text.codePoints().toArray().forEach { cp ->
-                        Ruby(listOf(RubySegment(String(Character.toChars(cp)), null)), showFurigana = false, reserve = reserve)
+                val glued = when (u) {
+                    is ReaderUnit.Gap -> u.noBreakBefore
+                    is ReaderUnit.Token -> u.token.noBreakBefore
+                    is ReaderUnit.GrammarChip -> false
+                }
+                if (glued && out.isNotEmpty()) out.last().add(u) else out.add(mutableListOf(u))
+            }
+        }
+        out
+    }
+    FlowRow(Modifier.fillMaxWidth().padding(top = if (p.continued) 0.dp else 14.dp), itemVerticalAlignment = Alignment.Bottom) {
+        groups.forEach { group ->
+            Row(verticalAlignment = Alignment.Bottom) {
+                group.forEach { u ->
+                    when (u) {
+                        is ReaderUnit.Gap -> Ruby(listOf(RubySegment(u.text, null)), showFurigana = false, reserve = reserve)
+                        is ReaderUnit.Token -> TokenChunk(u.token, reserve, furigana, u.token.key == selectedKey, onToken, onGrammar, onSplit)
+                        is ReaderUnit.GrammarChip -> Box(
+                            Modifier.padding(start = 3.dp, bottom = 4.dp).clip(RoundedCornerShape(8.dp)).border(0.5.dp, c.primary, RoundedCornerShape(8.dp))
+                                .clickable { onSentence(u.chip.sentenceIndex) }.padding(horizontal = 5.dp)
+                                .semantics { contentDescription = u.chip.accessibilityLabel },
+                        ) { Text(u.chip.label, color = c.primary, fontSize = 11.sp, lineHeight = 16.sp) }
                     }
-                    is ReaderUnit.Token -> TokenChunk(u.token, reserve, furigana, u.token.key == selectedKey, onToken, onGrammar, onSplit)
-                    is ReaderUnit.GrammarChip -> Box(
-                        Modifier.padding(start = 3.dp, bottom = 4.dp).clip(RoundedCornerShape(8.dp)).border(0.5.dp, c.primary, RoundedCornerShape(8.dp))
-                            .clickable { onSentence(u.chip.sentenceIndex) }.padding(horizontal = 5.dp)
-                            .semantics { contentDescription = u.chip.accessibilityLabel },
-                    ) { Text(u.chip.label, color = c.primary, fontSize = 11.sp, lineHeight = 16.sp) }
                 }
             }
         }

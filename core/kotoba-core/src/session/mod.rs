@@ -61,27 +61,44 @@ impl SecureTokenStore {
     }
 }
 
+/// Runs a call into the platform's [`SecureStore`]. A Kotlin / Swift exception arrives as a
+/// panic (UniFFI callback failure); it is caught here so it cannot unwind through the token
+/// refresh or the session code.
+fn guarded<T>(what: &str, f: impl FnOnce() -> T) -> Option<T> {
+    match std::panic::catch_unwind(std::panic::AssertUnwindSafe(f)) {
+        Ok(v) => Some(v),
+        Err(_) => {
+            log::error!("secure storage {what} failed");
+            None
+        }
+    }
+}
+
 impl TokenStore for SecureTokenStore {
     fn load(&self) -> Result<Option<Tokens>, CoreError> {
         let mut cache = self.cache();
         if let Some(cached) = cache.as_ref() {
             return Ok(cached.clone());
         }
-        let tokens = self.secure.get(TOKENS_KEY.into()).and_then(|raw| serde_json::from_str::<Tokens>(&raw).ok());
+        let raw = guarded("read", || self.secure.get(TOKENS_KEY.into()))
+            .ok_or_else(|| CoreError::Storage { reason: "secure storage read failed".into() })?;
+        let tokens = raw.and_then(|raw| serde_json::from_str::<Tokens>(&raw).ok());
         *cache = Some(tokens.clone());
         Ok(tokens)
     }
 
+    /// The in-memory copy is updated even when the platform write fails, so the session keeps
+    /// working in this process (a rotated refresh token must not be lost).
     fn save(&self, tokens: &Tokens) -> Result<(), CoreError> {
         let raw = serde_json::to_string(tokens).map_err(|e| CoreError::Internal { reason: e.to_string() })?;
-        self.secure.set(TOKENS_KEY.into(), raw);
         *self.cache() = Some(Some(tokens.clone()));
+        guarded("write", || self.secure.set(TOKENS_KEY.into(), raw));
         Ok(())
     }
 
     fn clear(&self) -> Result<(), CoreError> {
-        self.secure.delete(TOKENS_KEY.into());
         *self.cache() = Some(None);
+        guarded("delete", || self.secure.delete(TOKENS_KEY.into()));
         Ok(())
     }
 }
@@ -428,6 +445,46 @@ mod tests {
         store.clear().unwrap();
         assert_eq!(store.load().unwrap(), None);
         assert_eq!(secure.get(TOKENS_KEY.into()), None);
+    }
+
+    /// Every call throws, like a Kotlin exception crossing a UniFFI callback.
+    struct ThrowingSecure;
+
+    impl SecureStore for ThrowingSecure {
+        fn get(&self, _key: String) -> Option<String> {
+            panic!("Callback interface failure: get")
+        }
+        fn set(&self, _key: String, _value: String) {
+            panic!("Callback interface failure: set")
+        }
+        fn delete(&self, _key: String) {
+            panic!("Callback interface failure: delete")
+        }
+    }
+
+    #[test]
+    fn a_throwing_secure_store_does_not_unwind_through_the_core() {
+        let store = SecureTokenStore::new(Arc::new(ThrowingSecure));
+        assert!(matches!(store.load(), Err(CoreError::Storage { .. })));
+        let t = Tokens { access_token: Some("a".into()), access_token_expires_at: None, refresh_token: "r".into() };
+        // The session keeps working in memory (a rotated refresh token is not lost).
+        store.save(&t).unwrap();
+        assert_eq!(store.load().unwrap(), Some(t));
+        store.clear().unwrap();
+        assert_eq!(store.load().unwrap(), None);
+    }
+
+    #[test]
+    fn a_throwing_listener_does_not_unwind_through_the_core() {
+        struct Throwing;
+        impl crate::events::CoreListener for Throwing {
+            fn on_event(&self, _event: CoreEvent) {
+                panic!("Callback interface failure: onEvent")
+            }
+        }
+        let hub = EventHub::new();
+        hub.set_listener(Some(Arc::new(Throwing)));
+        hub.emit(CoreEvent::LibraryChanged);
     }
 
     #[test]

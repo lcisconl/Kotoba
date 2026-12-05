@@ -37,7 +37,7 @@ fn chip(s: &ReaderSentence) -> Option<&ReaderGrammarChip> {
 }
 
 fn gaps(s: &ReaderSentence) -> Vec<&str> {
-    s.units.iter().filter_map(|u| if let ReaderUnit::Gap { text } = u { Some(text.as_str()) } else { None }).collect()
+    s.units.iter().filter_map(|u| if let ReaderUnit::Gap { text, .. } = u { Some(text.as_str()) } else { None }).collect()
 }
 
 /// Base text of a sentence's units (gaps + pieces).
@@ -45,7 +45,7 @@ fn plain(s: &ReaderSentence) -> String {
     let mut out = String::new();
     for u in &s.units {
         match u {
-            ReaderUnit::Gap { text } => out.push_str(text),
+            ReaderUnit::Gap { text, .. } => out.push_str(text),
             ReaderUnit::Token { token } => token.pieces.iter().flat_map(|p| &p.segments).for_each(|g| out.push_str(&g.t)),
             ReaderUnit::GrammarChip { .. } => {}
         }
@@ -332,7 +332,7 @@ fn gaps_and_surrogates_in_mixed_text() {
     // Spaces inside a sentence become gap units; text between sentences is not rendered.
     let last = ss.last().unwrap();
     assert_eq!(gaps(last), vec![" ", " "]);
-    assert!(matches!(&last.units[1], ReaderUnit::Gap { text } if text == " "));
+    assert!(matches!(&last.units[1], ReaderUnit::Gap { text, .. } if text == " "));
     assert_eq!(plain(last), "日本語能力試験 N3 に合格した。");
     let compound = token(&doc, "552:559");
     assert_eq!(compound.look, TokenLook::NewFaint, "proper noun");
@@ -512,4 +512,96 @@ fn sentence_ending_with_line_break_ends_paragraph() {
     assert_eq!(shape, vec![("0", false), ("2", false)]);
     // No tokens: the whole sentence is one gap (line break removed).
     assert_eq!(gaps(&doc.paragraphs[0].sentences[0]), vec!["あ"]);
+}
+
+// ---------------------------------------------------------------------------------------------
+// Line breaking (kinsoku)
+// ---------------------------------------------------------------------------------------------
+
+fn tok(text: &str, start: u32, clickable: bool) -> serde_json::Value {
+    let end = start + text.encode_utf16().count() as u32;
+    serde_json::json!({
+        "text": text, "start": start, "end": end, "clickable": clickable,
+        "lemma": if clickable { Some(text) } else { None }, "reading": null, "pos": null, "verbClass": null,
+        "suru": false, "proper": false, "ruby": [{"t": text}], "jmdictId": null, "level": null,
+        "levelEstimated": false, "status": "new", "wordId": null
+    })
+}
+
+/// `(text, no_break_before)` of every unit of a paragraph, chips as `("#", false)`.
+fn breaks(p: &ReaderParagraph) -> Vec<(String, bool)> {
+    p.sentences
+        .iter()
+        .flat_map(|s| &s.units)
+        .map(|u| match u {
+            ReaderUnit::Gap { text, no_break_before } => (text.clone(), *no_break_before),
+            ReaderUnit::Token { token } => (token.text.clone(), token.no_break_before),
+            ReaderUnit::GrammarChip { .. } => ("#".into(), false),
+        })
+        .collect()
+}
+
+#[test]
+fn kinsoku_flags_units_that_must_not_start_a_line() {
+    // 「今日は、晴れ。」（あ）ね — two sentences in one paragraph; the closing ） of the second is
+    // untokenised gap text, and the first sentence has a grammar chip.
+    let text = "「今日は、晴れ。」（あ）ね";
+    let analysis: Analysis = serde_json::from_value(serde_json::json!({
+        "source": null,
+        "text": text,
+        "sentences": [
+            {
+                "text": "「今日は、晴れ。」", "start": 0, "end": 9,
+                "tokens": [tok("「", 0, false), tok("今日", 1, true), tok("は", 3, false), tok("、", 4, false),
+                           tok("晴れ", 5, true), tok("。", 7, false), tok("」", 8, false)],
+                "grammar": [{"grammarId": 1, "level": "N5", "pattern": "は", "spans": [[3, 4]], "display": "highlight",
+                             "status": "new", "userGrammarId": null}]
+            },
+            {
+                "text": "（あ）ね", "start": 9, "end": 13,
+                "tokens": [tok("（", 9, false), tok("あ", 10, true), tok("ね", 12, true)],
+                "grammar": []
+            }
+        ],
+        "difficulty": {"coverage": 0, "tokenCount": 4, "distribution": {"N5": 0, "N4": 0, "N3": 0, "N2": 0, "N1": 0, "beyond": 4},
+                       "suggestedLevel": null, "grammarCount": 1, "grammarDistribution": null,
+                       "grammarSuggestedLevel": null, "overallLevel": null}
+    }))
+    .unwrap();
+    let doc = Reader::new(analysis).document(opts(false, true));
+    assert_eq!(doc.paragraphs.len(), 1);
+    let got = breaks(&doc.paragraphs[0]);
+    let want: Vec<(String, bool)> = [
+        ("「", false), // paragraph start
+        ("今日", true), // after an opening bracket
+        ("は", false),
+        ("、", true),
+        ("晴れ", false),
+        ("。", true),
+        ("」", true),
+        ("#", false), // the chip is transparent and never flagged
+        ("（", false), // across the sentence boundary: 」 may end a line, （ may start one
+        ("あ", true),
+        ("）", true), // gap text is checked too, and kept whole
+        ("ね", false),
+    ]
+    .iter()
+    .map(|(t, b)| (t.to_string(), *b))
+    .collect();
+    assert_eq!(got, want);
+}
+
+#[test]
+fn kinsoku_character_classes() {
+    use kotoba_core::reader::{is_line_end_prohibited, is_line_start_prohibited};
+    for c in "）〕］｝〉》」』】〙〗〟’”｠»)]}、。，．,.・：；:;？！?!‼⁇⁈⁉ーゝゞ々〻ぁぃぅぇぉっゃゅょゎゕゖァィゥェォッャュョヮヵヶㇰㇿ゛゜‐–〜～…‥".chars() {
+        assert!(is_line_start_prohibited(c), "{c}");
+    }
+    for c in "（〔［｛〈《「『【〘〖〝‘“｟«([{".chars() {
+        assert!(is_line_end_prohibited(c), "{c}");
+        assert!(!is_line_start_prohibited(c), "{c}");
+    }
+    for c in "あ日a1「".chars() {
+        assert!(!is_line_start_prohibited(c), "{c}");
+    }
 }

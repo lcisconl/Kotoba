@@ -62,11 +62,15 @@ pub struct ReaderSentence {
 }
 
 /// One inline unit of a sentence, in reading order.
+///
+/// Line breaking (kinsoku): a unit with `no_break_before` must stay on the same line as the unit
+/// before it in the paragraph (across sentence boundaries; chips do not count). The UI groups
+/// each such unit with its predecessor and only wraps between groups.
 #[derive(Debug, Clone, PartialEq, uniffi::Enum)]
 pub enum ReaderUnit {
     /// Text between tokens (spaces, untokenised symbols), line breaks removed. Drawn plain,
-    /// without furigana, but with the reserved ruby line when furigana is on.
-    Gap { text: String },
+    /// without furigana, but with the reserved ruby line when furigana is on. Keep it whole.
+    Gap { text: String, no_break_before: bool },
     /// A token chunk (or one part of a split compound).
     Token { token: ReaderToken },
     /// The trailing "语法 N" chip of a sentence (grammar on and at least one hit).
@@ -111,6 +115,8 @@ pub struct ReaderToken {
     pub word_id: Option<i64>,
     pub accessibility_label: String,
     pub accessibility_hint: Option<String>,
+    /// Must not start a line: keep it on the line of the previous unit (see [`ReaderUnit`]).
+    pub no_break_before: bool,
 }
 
 /// A run of ruby segments with an optional grammar underline.
@@ -214,13 +220,13 @@ pub(crate) fn build(analysis: &Analysis, text_index: &Utf16Index, options: &Read
     let ctx = Ctx { analysis, text_index, options, split };
     let paragraphs = build_paragraphs_with(analysis, text_index)
         .into_iter()
-        .map(|p| ReaderParagraph {
-            key: p.key,
-            continued: p.continued,
-            sentences: p
+        .map(|p| {
+            let mut sentences: Vec<ReaderSentence> = p
                 .sentences
                 .filter_map(|i| analysis.sentences.get(i).map(|s| ctx.sentence(index_u32(i), s)))
-                .collect(),
+                .collect();
+            apply_kinsoku(&mut sentences);
+            ReaderParagraph { key: p.key, continued: p.continued, sentences }
         })
         .collect();
     ReaderDocument { paragraphs, reserve_ruby_space: options.show_furigana, show_grammar: options.show_grammar }
@@ -280,7 +286,7 @@ impl Ctx<'_> {
         let raw = self.text_index.slice(&self.analysis.text, start, end);
         let text: String = raw.chars().filter(|&c| c != '\r' && c != '\n').collect();
         if !text.is_empty() {
-            units.push(ReaderUnit::Gap { text });
+            units.push(ReaderUnit::Gap { text, no_break_before: false });
         }
     }
 
@@ -360,6 +366,60 @@ impl Ctx<'_> {
             word_id: token.word_id,
             accessibility_label,
             accessibility_hint,
+            no_break_before: false,
+        }
+    }
+}
+
+/// Characters that must not start a line (JIS X 4051 line-start prohibited: closing brackets,
+/// punctuation, middle dots, prolonged sound mark, iteration marks, small kana).
+pub fn is_line_start_prohibited(c: char) -> bool {
+    matches!(
+        c,
+        '）' | '〕' | '］' | '｝' | '〉' | '》' | '」' | '』' | '】' | '〙' | '〗' | '〟' | '’' | '”' | '｠' | '»'
+            | ')' | ']' | '}'
+            | '、' | '。' | '，' | '．' | ',' | '.' | '・' | '：' | '；' | ':' | ';'
+            | '？' | '！' | '?' | '!' | '‼' | '⁇' | '⁈' | '⁉'
+            | 'ー' | 'ゝ' | 'ゞ' | '々' | '〻'
+            | 'ぁ' | 'ぃ' | 'ぅ' | 'ぇ' | 'ぉ' | 'っ' | 'ゃ' | 'ゅ' | 'ょ' | 'ゎ' | 'ゕ' | 'ゖ'
+            | 'ァ' | 'ィ' | 'ゥ' | 'ェ' | 'ォ' | 'ッ' | 'ャ' | 'ュ' | 'ョ' | 'ヮ' | 'ヵ' | 'ヶ'
+            | 'ㇰ'..='ㇿ'
+            | '゛' | '゜' | '‐' | '–' | '〜' | '～' | '…' | '‥'
+    )
+}
+
+/// Characters that must not end a line (opening brackets and quotes).
+pub fn is_line_end_prohibited(c: char) -> bool {
+    matches!(
+        c,
+        '（' | '〔' | '［' | '｛' | '〈' | '《' | '「' | '『' | '【' | '〘' | '〖' | '〝' | '‘' | '“' | '｟' | '«'
+            | '(' | '[' | '{'
+    )
+}
+
+/// Display text of a text unit (`None` for a chip).
+fn unit_text(unit: &ReaderUnit) -> Option<&str> {
+    match unit {
+        ReaderUnit::Gap { text, .. } => Some(text),
+        ReaderUnit::Token { token } => Some(&token.text),
+        ReaderUnit::GrammarChip { .. } => None,
+    }
+}
+
+/// Sets `no_break_before` on the text units of one paragraph: a unit may not start a line when
+/// its first character is line-start prohibited, or when the previous text unit ends with a
+/// line-end prohibited character. Works across sentences; chips are skipped (never flagged).
+pub(crate) fn apply_kinsoku(sentences: &mut [ReaderSentence]) {
+    let mut prev_last: Option<char> = None;
+    for unit in sentences.iter_mut().flat_map(|s| s.units.iter_mut()) {
+        let Some(text) = unit_text(unit) else { continue };
+        let (Some(first), Some(last)) = (text.chars().next(), text.chars().last()) else { continue };
+        let flag = prev_last.is_some() && (is_line_start_prohibited(first) || prev_last.is_some_and(is_line_end_prohibited));
+        prev_last = Some(last);
+        match unit {
+            ReaderUnit::Gap { no_break_before, .. } => *no_break_before = flag,
+            ReaderUnit::Token { token } => token.no_break_before = flag,
+            ReaderUnit::GrammarChip { .. } => {}
         }
     }
 }

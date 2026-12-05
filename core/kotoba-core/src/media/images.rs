@@ -3,8 +3,11 @@
 //! The Expo app let expo-image fetch the image with an `Authorization` header (and cache it in
 //! its own HTTP cache). Native image loaders cannot add the bearer token easily, so the core
 //! downloads the bytes (via the `api` module) and keeps them in
-//! `<data_dir>/cache/images/<sourceId>`; the UI loads the returned local file. A source image
-//! never changes, so a cached file is valid until the source is deleted or the cache cleared.
+//! `<data_dir>/cache/images/<owner>/<sourceId>`, where `<owner>` is a hash of
+//! `"<serverUrl>|<userId>"` (see [`ImageCache::scoped`]): source ids are per-server sequences, so
+//! a file must never be served to another server or account. The UI loads the returned local
+//! file. A source image never changes, so a cached file is valid until the source is deleted or
+//! the cache cleared.
 
 use std::future::Future;
 use std::path::{Path, PathBuf};
@@ -31,6 +34,16 @@ impl ImageCache {
     /// Cache rooted in `<data_dir>/cache/images` (created lazily on the first write).
     pub fn new(data_dir: impl AsRef<Path>) -> Self {
         Self { dir: data_dir.as_ref().join(super::CACHE_DIR).join(IMAGES_DIR) }
+    }
+
+    /// The cache of one owner (`"<serverUrl>|<userId>"`) in its own subdirectory, so the same
+    /// source id of another server or account never hits this owner's files. `size` and `clear`
+    /// of a scoped cache cover only that owner.
+    pub fn scoped(&self, owner: &str) -> ImageCache {
+        use sha2::{Digest, Sha256};
+        let digest = Sha256::digest(owner.as_bytes());
+        let name: String = digest.iter().take(16).map(|b| format!("{b:02x}")).collect();
+        ImageCache { dir: self.dir.join(name) }
     }
 
     /// The cache directory.
@@ -111,5 +124,10 @@ mod tests {
         assert_eq!(source_image_path(42), "/sources/42/image");
         let c = ImageCache::new("data");
         assert_eq!(c.file_path(42), Path::new("data").join("cache").join("images").join("42"));
+        let a = c.scoped("http://a:8080|1");
+        assert_eq!(a.dir().parent(), Some(c.dir()));
+        assert_eq!(a.dir(), c.scoped("http://a:8080|1").dir());
+        assert_ne!(a.dir(), c.scoped("http://a:8080|2").dir());
+        assert_ne!(a.dir(), c.scoped("http://b:8080|1").dir());
     }
 }

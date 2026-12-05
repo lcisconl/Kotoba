@@ -93,17 +93,10 @@ struct EngineInner {
     last_attempt_ms: AtomicI64,
 }
 
-/// User-facing text of an error (server title/detail when present).
+/// User-facing text of an error, same as the Expo client's `errorMessage` (engine.ts sets
+/// `lastError: errorMessage(outcome.error)`); see [`CoreError::user_message`].
 pub fn error_text(e: &CoreError) -> String {
-    match e {
-        CoreError::Server { title, detail, .. } => match detail {
-            Some(d) if !d.is_empty() => format!("{title}：{d}"),
-            _ => title.clone(),
-        },
-        CoreError::Network { .. } => "无法连接服务器".into(),
-        CoreError::Unauthorized => "登录已过期，请重新登录".into(),
-        other => other.to_string(),
-    }
+    e.user_message()
 }
 
 impl SyncEngine {

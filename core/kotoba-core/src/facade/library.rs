@@ -156,10 +156,14 @@ impl KotobaCore {
     // ---- library tab ---------------------------------------------------------------------------
 
     /// My words (server paging); offline, the first 500 matches from this device.
+    ///
+    /// The local fallback only answers a first page (`cursor == None`): a page-2+ request that
+    /// fails returns the network error, so the UI never appends local rows to server pages (the
+    /// Expo screen replaces the whole list with the local query instead of merging).
     pub async fn list_words(&self, query: WordsQuery) -> Result<WordListPage, CoreError> {
         match self.api.list_words(&query).await {
             Ok(page) => Ok(WordListPage { items: page.items, next_cursor: page.next_cursor, offline: false }),
-            Err(e) if is_network(&e) => {
+            Err(e) if is_network(&e) && query.cursor.is_none() => {
                 let filter = LocalWordFilter {
                     pos: query.pos,
                     level: query.level,

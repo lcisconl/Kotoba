@@ -194,6 +194,22 @@ pub(crate) struct Inner {
     tokens: Arc<dyn TokenStore>,
     events: RwLock<Option<Arc<dyn AuthEvents>>>,
     refresh: Mutex<Option<RefreshFlight>>,
+    /// Session generation, bumped whenever the session itself changes (login / register store
+    /// new tokens, logout or a rejected refresh clear them). Its lock also serializes those token
+    /// writes with the commit of a refresh result, so a refresh that was started for an older
+    /// session never writes its tokens back (e.g. after a logout while it was in flight).
+    session_gen: Mutex<u64>,
+}
+
+/// Clears the single-flight slot when the refresh work ends, however it ends (normal return,
+/// panic in a foreign callback, or the future being dropped). Only the running flight can be in
+/// the slot while its work is alive, so clearing unconditionally is safe.
+struct ClearSlot(Arc<Inner>);
+
+impl Drop for ClearSlot {
+    fn drop(&mut self) {
+        *lock(&self.0.refresh) = None;
+    }
 }
 
 fn lock<T>(m: &Mutex<T>) -> MutexGuard<'_, T> {
@@ -251,6 +267,7 @@ impl ApiClient {
                 tokens,
                 events: RwLock::new(None),
                 refresh: Mutex::new(None),
+                session_gen: Mutex::new(0),
             }),
         })
     }
@@ -303,9 +320,20 @@ impl ApiClient {
         self.inner.save_auth_result(result)
     }
 
-    /// Deletes the stored tokens (no server call; see `logout` for revoking).
+    /// Deletes the stored tokens (no server call; see `logout` for revoking). A refresh still in
+    /// flight will not bring them back.
     pub fn clear_tokens(&self) -> Result<(), CoreError> {
-        self.inner.tokens.clear()
+        self.inner.take_tokens().map(drop)
+    }
+
+    /// Ends the local session at once and returns the tokens it had (for revoking).
+    pub(crate) fn take_tokens(&self) -> Result<Option<Tokens>, CoreError> {
+        self.inner.take_tokens()
+    }
+
+    /// `POST /auth/logout` of a refresh token; errors are ignored (offline, already revoked).
+    pub(crate) async fn revoke(&self, refresh_token: &str) {
+        self.inner.revoke(refresh_token).await;
     }
 
     /// A usable access token, refreshing first when it is missing or about to expire. For
@@ -332,7 +360,7 @@ impl ApiClient {
         self.inner.http.clone()
     }
 
-    pub(crate) async fn json<T: DeserializeOwned>(&self, call: Call) -> Result<T, CoreError> {
+    pub(crate) async fn json<T: DeserializeOwned + Send + 'static>(&self, call: Call) -> Result<T, CoreError> {
         let res = self.inner.execute(&call).await?;
         read_json(res, &call.path).await
     }
@@ -355,16 +383,29 @@ impl ApiClient {
     }
 }
 
+/// Bodies at least this large are decoded on Tokio's blocking pool (an analysis of a long text
+/// or a full `/sync` can take a while to decode, and the caller may be the UI thread).
+const BLOCKING_DECODE_BYTES: usize = 32 * 1024;
+
 /// Reads a JSON body; a body that does not match `T` is `CoreError::Internal`.
-pub(crate) async fn read_json<T: DeserializeOwned>(res: reqwest::Response, path: &str) -> Result<T, CoreError> {
+pub(crate) async fn read_json<T: DeserializeOwned + Send + 'static>(res: reqwest::Response, path: &str) -> Result<T, CoreError> {
     let bytes = res.bytes().await.map_err(|e| network_error(&e))?;
-    serde_json::from_slice(&bytes)
-        .map_err(|e| CoreError::Internal { reason: format!("unexpected response from {path}: {e}") })
+    let decode = |bytes: &[u8], path: &str| {
+        serde_json::from_slice(bytes)
+            .map_err(|e| CoreError::Internal { reason: format!("unexpected response from {path}: {e}") })
+    };
+    if bytes.len() < BLOCKING_DECODE_BYTES || tokio::runtime::Handle::try_current().is_err() {
+        return decode(&bytes, path);
+    }
+    let path = path.to_owned();
+    tokio::task::spawn_blocking(move || decode(&bytes, &path))
+        .await
+        .map_err(|e| CoreError::Internal { reason: format!("decode task failed: {e}") })?
 }
 
 impl Inner {
     fn api_url(&self, path: &str) -> Result<String, CoreError> {
-        let base = read(&self.base_url).ok_or_else(|| CoreError::InvalidInput { reason: "server URL not set".into() })?;
+        let base = read(&self.base_url).ok_or_else(|| CoreError::InvalidInput { reason: crate::http::SERVER_URL_MISSING.into() })?;
         let sep = if path.starts_with('/') { "" } else { "/" };
         Ok(format!("{base}/api{sep}{path}"))
     }
@@ -453,8 +494,9 @@ impl Inner {
     fn start_refresh(self: &Arc<Self>) -> RefreshFlight {
         let inner = Arc::clone(self);
         let work = async move {
+            let guard = ClearSlot(Arc::clone(&inner));
             let outcome = inner.do_refresh().await;
-            *lock(&inner.refresh) = None;
+            drop(guard);
             outcome.map_err(|e| SharedError(Arc::new(e)))
         };
         let fut: BoxFuture<'static, Result<String, SharedError>> = match tokio::runtime::Handle::try_current() {
@@ -472,11 +514,16 @@ impl Inner {
         fut.shared()
     }
 
-    /// Expo `doRefresh()`.
+    /// Expo `doRefresh()`. The result is stored only if the session this refresh started for is
+    /// still the current one; otherwise (logout or another login meanwhile) the rotated token is
+    /// revoked best-effort and the call fails with `Unauthorized`.
     async fn do_refresh(&self) -> Result<String, CoreError> {
-        let refresh_token = match self.tokens.load()? {
-            Some(t) if !t.refresh_token.is_empty() => t.refresh_token,
-            _ => return Err(CoreError::Unauthorized),
+        let (generation, refresh_token) = {
+            let generation = lock(&self.session_gen);
+            match self.tokens.load()? {
+                Some(t) if !t.refresh_token.is_empty() => (*generation, t.refresh_token),
+                _ => return Err(CoreError::Unauthorized),
+            }
         };
         let call = Call::post("/auth/refresh")
             .no_auth()
@@ -487,21 +534,42 @@ impl Inner {
         };
         match outcome {
             Ok(result) => {
-                self.save_auth_result(&result)?;
+                let committed = {
+                    let generation_now = lock(&self.session_gen);
+                    let current = matches!(self.tokens.load(), Ok(Some(t)) if t.refresh_token == refresh_token);
+                    if *generation_now == generation && current {
+                        self.tokens.save(&Tokens::from_auth_result(&result))?;
+                        true
+                    } else {
+                        false
+                    }
+                };
+                if !committed {
+                    log::info!("the session changed during a token refresh; revoking the rotated token");
+                    self.revoke(&result.refresh_token).await;
+                    return Err(CoreError::Unauthorized);
+                }
+                self.user_updated(&result.user);
                 Ok(result.access_token)
             }
             Err(e) if is_refresh_rejection(&e) => {
                 log::info!("refresh token rejected: {e}");
                 // The rotated token may have been consumed elsewhere or revoked. Only end the
                 // session if nobody stored a different one in the meantime (e.g. a new login).
-                let unchanged = matches!(self.tokens.load(), Ok(Some(t)) if t.refresh_token == refresh_token);
-                if unchanged {
-                    if let Err(clear_err) = self.tokens.clear() {
-                        log::warn!("could not clear tokens: {clear_err}");
+                let ended = {
+                    let mut generation_now = lock(&self.session_gen);
+                    let unchanged = *generation_now == generation
+                        && matches!(self.tokens.load(), Ok(Some(t)) if t.refresh_token == refresh_token);
+                    if unchanged {
+                        if let Err(clear_err) = self.tokens.clear() {
+                            log::warn!("could not clear tokens: {clear_err}");
+                        }
+                        *generation_now += 1;
                     }
-                    if let Some(events) = read(&self.events) {
-                        events.on_auth_lost();
-                    }
+                    unchanged
+                };
+                if ended && let Some(events) = read(&self.events) {
+                    events.on_auth_lost();
                 }
                 Err(CoreError::Unauthorized)
             }
@@ -509,12 +577,44 @@ impl Inner {
         }
     }
 
-    fn save_auth_result(&self, result: &AuthResult) -> Result<(), CoreError> {
-        self.tokens.save(&Tokens::from_auth_result(result))?;
-        if let Some(events) = read(&self.events) {
-            events.on_user_updated(&result.user);
+    /// `POST /auth/logout` of a refresh token; errors are ignored (offline, already revoked).
+    async fn revoke(&self, refresh_token: &str) {
+        let call = match Call::post("/auth/logout")
+            .no_auth()
+            .json(&RefreshRequest { refresh_token: refresh_token.to_owned() })
+        {
+            Ok(call) => call,
+            Err(_) => return,
+        };
+        if let Err(e) = self.send_once(&call, None).await {
+            log::info!("logout request failed (session cleared anyway): {e}");
         }
+    }
+
+    /// Stores the tokens of a new session (login / register) and reports the user.
+    fn save_auth_result(&self, result: &AuthResult) -> Result<(), CoreError> {
+        {
+            let mut generation = lock(&self.session_gen);
+            self.tokens.save(&Tokens::from_auth_result(result))?;
+            *generation += 1;
+        }
+        self.user_updated(&result.user);
         Ok(())
+    }
+
+    /// Ends the session: clears the tokens and returns what was stored.
+    fn take_tokens(&self) -> Result<Option<Tokens>, CoreError> {
+        let mut generation = lock(&self.session_gen);
+        let tokens = self.tokens.load().ok().flatten();
+        self.tokens.clear()?;
+        *generation += 1;
+        Ok(tokens)
+    }
+
+    fn user_updated(&self, user: &crate::model::User) {
+        if let Some(events) = read(&self.events) {
+            events.on_user_updated(user);
+        }
     }
 }
 
@@ -539,7 +639,7 @@ mod tests {
         assert_eq!(c.api_url("/sources/3").unwrap(), "http://nas:8080/api/sources/3");
         assert_eq!(c.api_url("me").unwrap(), "http://nas:8080/api/me");
         c.clear_base_url();
-        assert!(matches!(c.api_url("/me"), Err(CoreError::InvalidInput { .. })));
+        assert!(matches!(c.api_url("/me"), Err(CoreError::InvalidInput { reason }) if reason == crate::http::SERVER_URL_MISSING));
         assert!(c.set_base_url("ftp://x").is_err());
     }
 }

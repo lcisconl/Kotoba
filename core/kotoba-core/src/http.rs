@@ -16,11 +16,23 @@ pub(crate) fn build_client() -> Result<reqwest::Client, CoreError> {
         .map_err(|e| CoreError::Internal { reason: format!("http client: {e}") })
 }
 
+/// `CoreError::InvalidInput` reason of a malformed server URL (Expo `Error("invalid_server_url")`,
+/// shown as "服务器地址格式不正确").
+pub const INVALID_SERVER_URL: &str = "invalid_server_url";
+/// `CoreError::InvalidInput` reason of a request made before a server URL was set (Expo
+/// `server_url_missing`, "请先设置服务器地址").
+pub const SERVER_URL_MISSING: &str = "server_url_missing";
+
+fn invalid_url() -> CoreError {
+    CoreError::InvalidInput { reason: INVALID_SERVER_URL.into() }
+}
+
 /// Same rules as the Expo client: add http:// when no scheme, drop trailing "/" and "/api".
+/// Every rejection is `InvalidInput { reason: INVALID_SERVER_URL }`.
 pub(crate) fn normalize_base_url(input: &str) -> Result<String, CoreError> {
     let mut s = input.trim().to_string();
     if s.is_empty() {
-        return Err(CoreError::InvalidInput { reason: "empty server URL".into() });
+        return Err(invalid_url());
     }
     if !s.contains("://") {
         s = format!("http://{s}");
@@ -34,17 +46,20 @@ pub(crate) fn normalize_base_url(input: &str) -> Result<String, CoreError> {
     while s.ends_with('/') {
         s.pop();
     }
-    let parsed = url::Url::parse(&s)
-        .map_err(|e| CoreError::InvalidInput { reason: format!("bad server URL: {e}") })?;
-    if parsed.scheme() != "http" && parsed.scheme() != "https" {
-        return Err(CoreError::InvalidInput { reason: "server URL must be http:// or https://".into() });
+    let parsed = url::Url::parse(&s).map_err(|e| {
+        log::debug!("bad server URL {s:?}: {e}");
+        invalid_url()
+    })?;
+    if (parsed.scheme() != "http" && parsed.scheme() != "https") || parsed.host_str().is_none_or(str::is_empty) {
+        return Err(invalid_url());
     }
     Ok(s)
 }
 
 #[cfg(test)]
 mod tests {
-    use super::normalize_base_url as n;
+    use super::{INVALID_SERVER_URL, normalize_base_url as n};
+    use crate::CoreError;
 
     #[test]
     fn normalizes_like_the_expo_client() {
@@ -53,5 +68,15 @@ mod tests {
         assert_eq!(n("https://kotoba.example.com/api/").unwrap(), "https://kotoba.example.com");
         assert!(n("  ").is_err());
         assert!(n("ftp://x").is_err());
+    }
+
+    #[test]
+    fn rejections_carry_the_stable_code() {
+        for bad in ["", "  ", "ftp://x", "http://", "http://exa mple.com", "http://[::1"] {
+            match n(bad) {
+                Err(CoreError::InvalidInput { reason }) => assert_eq!(reason, INVALID_SERVER_URL, "{bad:?}"),
+                other => panic!("{bad:?}: {other:?}"),
+            }
+        }
     }
 }

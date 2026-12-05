@@ -2,8 +2,11 @@
 //!
 //! It owns the API client, the SQLite store, the session, the sync engine, the media caches and
 //! the event hub. Methods are grouped by screen in the submodules; every method that does I/O
-//! is `async` (a suspend function in Kotlin, `async` in Swift) and runs on the core's Tokio
-//! runtime, never on the UI thread.
+//! is `async` (a suspend function in Kotlin, `async` in Swift). Network and database I/O run on
+//! Tokio / its blocking pool. Note that UniFFI polls an async export on the caller's thread (the
+//! Android main dispatcher), so the CPU-heavy paths (large JSON bodies, building a reader, login
+//! and sync bookkeeping) are moved off it explicitly: JSON bodies are decoded on the blocking pool
+//! and those methods run their body on the core's own runtime via [`offload`].
 //!
 //! Conventions:
 //! - Errors are [`CoreError`]; `CoreError::Unauthorized` means "show the login screen".
@@ -61,7 +64,7 @@ pub struct KotobaCore {
     pub(crate) sync: SyncEngine,
     pub(crate) audio: AudioCache,
     pub(crate) images: ImageCache,
-    pub(crate) voices: tokio::sync::Mutex<Option<Vec<crate::model::TtsVoice>>>,
+    pub(crate) voices: media::VoiceCatalog,
 }
 
 impl std::fmt::Debug for KotobaCore {
@@ -98,6 +101,17 @@ where
     }
 }
 
+/// Runs `fut` on the core's own runtime and waits for it, so its CPU work never runs on the
+/// thread that polls the FFI future. Dropping the returned future (a cancelled coroutine) leaves
+/// the task running to completion, like the Expo client's un-cancellable promises.
+pub(crate) async fn offload<F, T>(fut: F) -> Result<T, CoreError>
+where
+    F: std::future::Future<Output = T> + Send + 'static,
+    T: Send + 'static,
+{
+    runtime().spawn(fut).await.map_err(|e| CoreError::Internal { reason: format!("core task failed: {e}") })
+}
+
 fn parse_tz(name: &str) -> Tz {
     parse_time_zone(name).unwrap_or(chrono_tz::UTC)
 }
@@ -112,6 +126,7 @@ impl KotobaCore {
         let hub = EventHub::new();
         let session = Session::new(api.clone(), store.clone(), hub.clone(), config.device_name.clone());
         let sync = SyncEngine::new(api.clone(), store.clone(), session.clone(), hub.clone());
+        let voices = media::VoiceCatalog::new(api.clone(), store.clone());
         Ok(Arc::new(KotobaCore {
             audio: AudioCache::new(&config.data_dir),
             images: ImageCache::new(&config.data_dir),
@@ -122,7 +137,7 @@ impl KotobaCore {
             hub,
             session,
             sync,
-            voices: tokio::sync::Mutex::new(None),
+            voices,
         }))
     }
 
@@ -192,8 +207,13 @@ impl KotobaCore {
     /// Loads the saved session (server URL, tokens, cached user) and the sync status. When
     /// signed in, refreshes the user and starts a sync in the background.
     pub async fn bootstrap(&self) -> Result<SessionState, CoreError> {
-        let state = self.session.bootstrap().await?;
-        let _ = self.sync.load_status().await;
+        let (session, sync) = (self.session.clone(), self.sync.clone());
+        let state = offload(async move {
+            let state = session.bootstrap().await;
+            let _ = sync.load_status().await;
+            state
+        })
+        .await??;
         if state.status == crate::session::SessionStatus::SignedIn {
             let session = self.session.clone();
             let sync = self.sync.clone();
@@ -222,7 +242,8 @@ impl KotobaCore {
     /// Signs in; a different account than the last one on this device wipes the local data.
     /// Starts the first sync in the background.
     pub async fn login(&self, server_url: String, username: String, password: String) -> Result<SessionState, CoreError> {
-        self.session.login(&server_url, &username, &password).await?;
+        let session = self.session.clone();
+        offload(async move { session.login(&server_url, &username, &password).await }).await??;
         self.sync_in_background();
         Ok(self.session.state())
     }
@@ -235,7 +256,8 @@ impl KotobaCore {
         username: String,
         password: String,
     ) -> Result<SessionState, CoreError> {
-        self.session.register(&server_url, &invite_code, &username, &password).await?;
+        let session = self.session.clone();
+        offload(async move { session.register(&server_url, &invite_code, &username, &password).await }).await??;
         self.sync_in_background();
         Ok(self.session.state())
     }
@@ -243,10 +265,14 @@ impl KotobaCore {
     /// Pushes queued reviews (best effort), revokes the refresh token and signs out. Local data
     /// stays for the next login of the same account.
     pub async fn logout(&self) -> Result<SessionState, CoreError> {
-        if self.sync.status().pending_count > 0 {
-            let _ = self.sync.sync_now(false).await;
-        }
-        self.session.logout().await
+        let (session, sync) = (self.session.clone(), self.sync.clone());
+        offload(async move {
+            if sync.status().pending_count > 0 {
+                let _ = sync.sync_now(false).await;
+            }
+            session.logout().await
+        })
+        .await?
     }
 
     /// `GET /me` (keeps the cached user offline).
@@ -285,13 +311,17 @@ impl KotobaCore {
 
     /// Pull to refresh / "sync now". `full` downloads everything again.
     pub async fn sync_now(&self, full: bool) -> SyncOutcome {
-        self.sync.sync_now(full).await
+        let sync = self.sync.clone();
+        offload(async move { sync.sync_now(full).await })
+            .await
+            .unwrap_or_else(|e| SyncOutcome::Error { reason: e.user_message(), offline: false })
     }
 
     /// Automatic sync (app foreground, connectivity back, every 10 minutes while open): runs
     /// unless one was attempted in the last 30 s. `None` when skipped.
     pub async fn maybe_auto_sync(&self) -> Option<SyncOutcome> {
-        self.sync.maybe_auto_sync().await
+        let sync = self.sync.clone();
+        offload(async move { sync.maybe_auto_sync().await }).await.unwrap_or(None)
     }
 
     // ---- UI preferences ------------------------------------------------------------------------

@@ -148,20 +148,17 @@ impl ApiClient {
         Ok(result)
     }
 
-    /// Revokes the stored refresh token (`POST /auth/logout`, errors ignored: offline or already
-    /// revoked) and clears the local tokens.
+    /// Clears the local tokens, then revokes the refresh token (`POST /auth/logout`, errors
+    /// ignored: offline or already revoked). The tokens are cleared first so that no request or
+    /// token refresh can use (or write back) the session while the revoke is in flight; a refresh
+    /// that was already running revokes its own rotated token when it finishes.
     pub async fn logout(&self) -> Result<(), CoreError> {
-        if let Ok(Some(tokens)) = self.token_store().load()
+        if let Some(tokens) = self.take_tokens()?
             && !tokens.refresh_token.is_empty()
         {
-            let call = Call::post("/auth/logout")
-                .no_auth()
-                .json(&RefreshRequest { refresh_token: tokens.refresh_token })?;
-            if let Err(e) = self.unit(call).await {
-                log::info!("logout request failed (session cleared anyway): {e}");
-            }
+            self.revoke(&tokens.refresh_token).await;
         }
-        self.clear_tokens()
+        Ok(())
     }
 
     /// `GET /me`.

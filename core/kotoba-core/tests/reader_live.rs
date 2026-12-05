@@ -27,7 +27,7 @@ fn check_invariants(analysis: &Analysis) {
                 let mut plain = String::new();
                 for u in &s.units {
                     match u {
-                        ReaderUnit::Gap { text } => plain.push_str(text),
+                        ReaderUnit::Gap { text, .. } => plain.push_str(text),
                         ReaderUnit::Token { token } => {
                             token.pieces.iter().flat_map(|p| &p.segments).for_each(|g| plain.push_str(&g.t));
                             let hits = reader.hits_at(s.index, token.key.clone(), true).unwrap();

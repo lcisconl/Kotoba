@@ -42,8 +42,11 @@ let state = try await core.bootstrap()
 
 ## Threading, cancellation, errors
 
-- Every method that does I/O is `suspend` (Kotlin) / `async` (Swift) and runs on the core's
-  Tokio runtime; call it from the main thread freely. Synchronous methods (`settings()`,
+- Every method that does I/O is `suspend` (Kotlin) / `async` (Swift); call it from the main
+  thread freely. UniFFI polls the Rust future on the caller's thread, so the core moves its heavy
+  work off it: network and database I/O run on Tokio and its blocking pool, large JSON bodies are
+  decoded on the blocking pool, and `bootstrap`, `login`, `register`, `logout`, `syncNow`,
+  `maybeAutoSync` and `openSource` run on the core's own runtime. Synchronous methods (`settings()`,
   `syncStatus()`, `Reader.document()`, `ReviewSession.snapshot()`…) are cheap and non-blocking.
 - Cancelling the coroutine / Swift `Task` drops the Rust future (used for `waitJob` and
   polling loops).
@@ -55,7 +58,11 @@ let state = try await core.bootstrap()
     `not_found`, `quota_exceeded`…).
   - `Unauthorized`: the session ended → login screen (a `SessionChanged` event with
     `sessionExpired = true` arrives as well).
-  - `InvalidInput(reason)`, `Storage(reason)`, `Internal(reason)`.
+  - `InvalidInput(reason)`, `Storage(reason)`, `Internal(reason)`. A malformed server URL is
+    always `InvalidInput("invalid_server_url")` (show "服务器地址格式不正确"), a request before
+    any server URL is set `InvalidInput("server_url_missing")` ("请先设置服务器地址").
+  - `SyncStatus.lastError` / `SyncOutcome.Error.reason` are already user-facing Chinese text,
+    built with the Expo `errorMessage` rules.
 
 ## Foreign traits
 
@@ -119,7 +126,7 @@ Single-shot methods return the current state; the UI calls them again while a fl
 | `Reader` method | Use |
 |---|---|
 | `summary() -> ReaderSummary` | title, difficulty bar, hints, image / empty flags |
-| `document(ReaderOptions) -> ReaderDocument` | paragraphs → sentences → units (`Gap`, `Token`, `GrammarChip`); rebuild on every toggle (furigana, grammar, split compounds) |
+| `document(ReaderOptions) -> ReaderDocument` | paragraphs → sentences → units (`Gap`, `Token`, `GrammarChip`); rebuild on every toggle (furigana, grammar, split compounds). Line breaking: `Gap.noBreakBefore` / `ReaderToken.noBreakBefore` mark units that must stay on the line of the previous unit of the paragraph (kinsoku: 、。」）ー small kana… never start a line, 「（ never end one); group each flagged unit with its predecessor and wrap only between groups. Keep a `Gap` whole. |
 | `token(sentenceIndex, tokenKey) -> AnalyzedToken` | word sheet header |
 | `hitsAt(sentenceIndex, tokenKey, includePanel) -> [GrammarHit]` | grammar sheet for a tapped particle / the word sheet's grammar list |
 | `sentencePanel(sentenceIndex) -> ReaderSentencePanel` | "这句话的语法": segments, hits, explain text / too long |
@@ -130,7 +137,7 @@ Single-shot methods return the current state; the UI calls them again while a fl
 
 | `KotobaCore` method | Notes |
 |---|---|
-| `sourceImage(sourceId) -> String` | local file path of the source picture (cached) |
+| `sourceImage(sourceId) -> String` | local file path of the source picture (cached per server and account) |
 | `lookupToken(reader, sentenceIndex, tokenKey, generate) -> LookupResult` | poll while `aiGlossPending`; `generate = true` = "生成 AI 释义" |
 | `addTokenWord(reader, sentenceIndex, tokenKey, status, jmdictId) -> Word` | adds with the sentence as example; `Known` / `Ignored` applied after adding; `jmdictId` = first lookup entry |
 | `setWordStatus(wordId, status) -> Word` | status buttons of the sheet |
@@ -143,7 +150,7 @@ Single-shot methods return the current state; the UI calls them again while a fl
 
 | Method | Notes |
 |---|---|
-| `listWords(WordsQuery) -> WordListPage` | server paging; offline: first 500 local matches, `offline = true`, no cursor |
+| `listWords(WordsQuery) -> WordListPage` | server paging; offline: first 500 local matches, `offline = true`, no cursor. Only a first page (`cursor == null`) falls back; a later page throws `Network` (never append local rows to server pages) |
 | `listTags() -> [TagCount]`, `wordStatusCounts() -> WordStatusCounts` | local |
 | `searchDict(q, limit) -> [DictEntry]`, `addDictWord(entry, status) -> Word` | dictionary search + add (POS from `posFromEntry`) |
 | `addWord(AddWord) -> Word` | explicit body |
@@ -207,7 +214,7 @@ device's review history).
 | `refreshUser() -> User?`, `settings() -> UserSettings`, `updateSettings(UserSettingsPatch)` | settings apply locally at once and revert if the server refuses |
 | `changePassword(old, new)`, `logout() -> SessionState` | logout pushes queued reviews first; local data is kept for the same account |
 | `listSessions() -> [DeviceSession]`, `revokeSession(id)` | |
-| `listVoices() -> [TtsVoice]` | voice picker (cached) |
+| `listVoices() -> [TtsVoice]` | voice picker, about page (cached per server for 24 h; offline, the last list of that server) |
 | `exportFile(ExportKind) -> ExportFile` | file in `<dataDir>/cache/exports` for the share sheet (`mimeType`, `uti`) |
 | `cacheUsage() -> CacheUsage`, `clearCache()` | audio + images + exports |
 | `health() -> Health` | server status on the about screen |
@@ -217,7 +224,9 @@ device's review history).
 
 `audioFile(AudioTarget) -> AudioFile { path, credit }` downloads the VOICEVOX wav once (word,
 example or text, in the user's voice; `Text.voiceId` overrides for previews) and returns its
-path and "VOICEVOX:<speaker>" credit. On any error the UI speaks
+path and "VOICEVOX:<speaker>" credit. The credit comes from an already known voice list and is
+`null` until one is known (it is then fetched in the background); playback never waits for
+`/tts/voices`. On any error the UI speaks
 `audioFallbackText(target)` with the platform TTS.
 
 ### Admin (`app/admin/index.tsx`)

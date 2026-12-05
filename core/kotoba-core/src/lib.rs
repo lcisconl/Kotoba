@@ -29,6 +29,7 @@ pub use facade::{
     AudioFile, CacheUsage, CoreConfig, KotobaCore, PollIntervals, PosInfo, StatsView, WordDetailView, WordListPage,
     pos_from_entry, pos_from_jmdict, review_streak,
 };
+pub use http::{INVALID_SERVER_URL, SERVER_URL_MISSING};
 pub use model::Health;
 
 /// Version of the core library (Cargo package version).

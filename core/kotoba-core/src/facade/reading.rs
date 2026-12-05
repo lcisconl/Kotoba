@@ -63,7 +63,7 @@ impl KotobaCore {
     /// Deletes a source (its words stay) and its cached image.
     pub async fn delete_source(&self, id: i64) -> Result<(), CoreError> {
         self.api.delete_source(id).await?;
-        let _ = self.images.remove(id);
+        let _ = self.source_images().await.remove(id);
         self.library_changed(false);
         Ok(())
     }
@@ -126,7 +126,8 @@ impl KotobaCore {
 
     /// Loads a saved source and returns its reader (document, sheets, panel data).
     pub async fn open_source(&self, id: i64) -> Result<Arc<Reader>, CoreError> {
-        Ok(Reader::new(self.api.get_source(id).await?))
+        let api = self.api.clone();
+        super::offload(async move { Ok(Reader::new(api.get_source(id).await?)) }).await?
     }
 
     /// A reader over an analysis already in hand (right after `analyze_text`).
@@ -134,11 +135,13 @@ impl KotobaCore {
         Reader::new(analysis)
     }
 
-    /// Local path of an image source's picture (downloaded once, then cached).
+    /// Local path of an image source's picture (downloaded once, then cached for this server and
+    /// account).
     pub async fn source_image(&self, source_id: i64) -> Result<String, CoreError> {
         let api = self.api.clone();
         let path = self
-            .images
+            .source_images()
+            .await
             .get_or_fetch(source_id, move || async move {
                 Ok(api.get_bytes(&source_image_path(source_id), Vec::new()).await?.bytes)
             })
@@ -235,16 +238,35 @@ impl KotobaCore {
 }
 
 impl KotobaCore {
-    /// `POST /words`, cache, optional status change, background sync (Expo `addWord` + the
-    /// token sheet's status follow-up).
+    /// The image cache of the signed-in account: the owner of the local data
+    /// (`"<serverUrl>|<userId>"`, set at login) when it belongs to the current server, else the
+    /// current server alone.
+    pub(crate) async fn source_images(&self) -> crate::media::ImageCache {
+        let server = self.api.base_url().unwrap_or_default();
+        let owner = self
+            .store
+            .get_pref(crate::session::pref_keys::LOCAL_DATA_OWNER.into())
+            .await
+            .ok()
+            .flatten()
+            .filter(|o| o.strip_prefix(server.as_str()).is_some_and(|rest| rest.starts_with('|')))
+            .unwrap_or(server);
+        self.images.scoped(&owner)
+    }
+
+    /// `POST /words`, cache, background sync, then the optional status change (Expo `addWord`,
+    /// which already invalidates and syncs, + the token sheet's status follow-up). When only the
+    /// follow-up fails, the add has still been announced and synced; its error is returned.
     pub(crate) async fn add_word_with_status(&self, body: AddWord, status: WordStatus) -> Result<Word, CoreError> {
-        let mut word = self.api.add_word(&body).await?;
+        let word = self.api.add_word(&body).await?;
         let _ = self.store.upsert_words(vec![word.clone()]).await;
-        if matches!(status, WordStatus::Known | WordStatus::Ignored) && word.status != status {
-            word = self.api.update_word(word.id, &WordPatch { status: Some(status), ..Default::default() }).await?;
-            let _ = self.store.upsert_words(vec![word.clone()]).await;
-        }
         self.library_changed(true);
+        if matches!(status, WordStatus::Known | WordStatus::Ignored) && word.status != status {
+            let updated = self.api.update_word(word.id, &WordPatch { status: Some(status), ..Default::default() }).await?;
+            let _ = self.store.upsert_words(vec![updated.clone()]).await;
+            self.library_changed(true);
+            return Ok(updated);
+        }
         Ok(word)
     }
 
@@ -255,13 +277,16 @@ impl KotobaCore {
         body: AddGrammar,
         status: WordStatus,
     ) -> Result<UserGrammar, CoreError> {
-        let mut row = self.api.add_grammar(grammar_id, &body).await?;
+        let row = self.api.add_grammar(grammar_id, &body).await?;
         let _ = self.store.upsert_user_grammar(vec![row.clone()]).await;
-        if matches!(status, WordStatus::Known | WordStatus::Ignored) && row.status != status {
-            row = self.api.update_user_grammar(row.id, &UserGrammarPatch { status: Some(status), note: None }).await?;
-            let _ = self.store.upsert_user_grammar(vec![row.clone()]).await;
-        }
         self.library_changed(true);
+        if matches!(status, WordStatus::Known | WordStatus::Ignored) && row.status != status {
+            let updated =
+                self.api.update_user_grammar(row.id, &UserGrammarPatch { status: Some(status), note: None }).await?;
+            let _ = self.store.upsert_user_grammar(vec![updated.clone()]).await;
+            self.library_changed(true);
+            return Ok(updated);
+        }
         Ok(row)
     }
 }
