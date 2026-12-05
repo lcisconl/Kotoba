@@ -113,9 +113,25 @@ android {
         applicationId = "app.kotoba.client"
         minSdk = 26
         targetSdk = 36
-        versionCode = 1
-        versionName = "0.1.0"
+        // The release workflow passes -Pkotoba.versionName=<tag without v> -Pkotoba.versionCode=<run number>.
+        versionCode = providers.gradleProperty("kotoba.versionCode").map(String::toInt).getOrElse(1)
+        versionName = providers.gradleProperty("kotoba.versionName").getOrElse("0.1.0")
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
+    }
+
+    // Release signing: when KOTOBA_KEYSTORE (path) and its passwords are set (the release
+    // workflow decodes a repository secret into a file), releases are signed with that stable
+    // key so installed apps can be upgraded. Otherwise the debug key is used (local builds).
+    val releaseKeystore = providers.environmentVariable("KOTOBA_KEYSTORE").orNull
+    signingConfigs {
+        if (releaseKeystore != null) {
+            create("release") {
+                storeFile = file(releaseKeystore)
+                storePassword = providers.environmentVariable("KOTOBA_KEYSTORE_PASSWORD").get()
+                keyAlias = providers.environmentVariable("KOTOBA_KEY_ALIAS").get()
+                keyPassword = providers.environmentVariable("KOTOBA_KEY_PASSWORD").get()
+            }
+        }
     }
 
     buildTypes {
@@ -123,9 +139,7 @@ android {
             isMinifyEnabled = true
             isShrinkResources = true
             proguardFiles(getDefaultProguardFile("proguard-android-optimize.txt"), "proguard-rules.pro")
-            // Local builds sign release with the debug key so the APK installs; CI/production
-            // signing is configured separately.
-            signingConfig = signingConfigs.getByName("debug")
+            signingConfig = signingConfigs.findByName("release") ?: signingConfigs.getByName("debug")
         }
     }
 

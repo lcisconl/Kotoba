@@ -8,9 +8,9 @@ Simplified Chinese). This repository is the **native** client: a shared **Rust c
 |---|---|---|
 | Core: API client, auth, offline store, FSRS-6, sync, review queue, reader model, media cache | Rust 2024 (stable 1.98), exported with UniFFI 0.33 | `core/kotoba-core` |
 | Android UI | Kotlin 2.5 + Jetpack Compose (Material 3), AGP 9.5, minSdk 26 | `android/` |
-| iOS UI | Swift + SwiftUI, iOS 17+, XcodeGen project | `ios/` |
+| iOS UI | Swift + SwiftUI — **deferred** (not started; the core already generates Swift bindings) | — |
 
-It replaces the Expo / React Native client in `G:\Kotoba\app` (repo lcisconl/Kotoba). That app
+It replaces the Expo / React Native client (the earlier history of this repository). That app
 is the **behaviour reference**: every screen, rule and string here must match it unless this
 document says otherwise. The server is `G:\Kotoba\server` (C# .NET 10); its `docs/api.md` is the
 **API contract** (single source of truth) and `docs/grammar-design.md` explains grammar detection.
@@ -76,7 +76,7 @@ Platform services implemented in the UI layer (thin adapters):
   base text, wraps between units, paints status backgrounds and grammar underline lanes, and
   hit-tests taps and long-presses. It consumes the core's `ReaderDocument` and does no text logic.
 
-Navigation: Android Navigation Compose (type-safe routes); iOS `NavigationStack` + `TabView`.
+Navigation: Android Navigation Compose (string routes); iOS (deferred): `NavigationStack` + `TabView`.
 
 ## Build
 
@@ -87,6 +87,6 @@ Navigation: Android Navigation Compose (type-safe routes); iOS `NavigationStack`
   ABIs from `gradle.properties`), unit/screenshot tests `./gradlew testDebugUnitTest`.
   Emulator: AVD `kotoba_api36`; the dev server is reachable at `http://10.0.2.2:18100`
   (Docker stack) or `http://10.0.2.2:18090` (dev process). `MSYS_NO_PATHCONV=1` for adb paths in Git Bash.
-- iOS: only in GitHub Actions macOS runners (`.github/workflows/ci.yml`): `ios/scripts/build-core.sh`
-  builds `KotobaCoreFFI.xcframework` + Swift bindings, XcodeGen generates the project, xcodebuild
-  builds and runs tests on a simulator and uploads screenshots.
+- iOS: deferred. When it is picked up: build the static libraries for the device and simulator
+  targets on macOS, generate the Swift bindings with `uniffi-bindgen generate --language swift`
+  and pack `KotobaCoreFFI.xcframework` (no Mac locally, so this needs a macOS CI runner).

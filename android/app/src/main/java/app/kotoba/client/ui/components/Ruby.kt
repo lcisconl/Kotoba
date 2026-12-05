@@ -31,6 +31,9 @@ import kotlin.math.roundToInt
 /** Furigana size relative to the base font (Expo `RUBY_SCALE`). */
 const val RUBY_SCALE = 0.5f
 
+/** How far a too-long reading may be squeezed horizontally before its column widens. */
+private const val MIN_RUBY_SCALE_X = 0.75f
+
 /**
  * One ruby column: the reading centred over the base text. The reading may overhang into the
  * neighbours (Japanese typesetting) instead of widening the column.
@@ -48,13 +51,18 @@ private fun RubyColumn(base: String, reading: String?, reserve: Boolean, fontSiz
             }
             Text(base, color = color, fontSize = fontSize, lineHeight = baseLine, fontWeight = weight, softWrap = false, maxLines = 1)
         },
-    ) { measurables, constraints ->
+    ) { measurables, _ ->
         val baseM = measurables.last().measure(Constraints())
         val rubyM = if (reading != null) measurables.first().measure(Constraints()) else null
         val top = if (reading != null || reserve) rubyLinePx else 0
-        layout(baseM.width, top + baseM.height) {
-            rubyM?.place(((baseM.width - rubyM.width) / 2f).roundToInt(), (top - rubyM.height).coerceAtLeast(0) + 0)
-            baseM.place(0, top)
+        // A reading wider than its base is compressed (down to 75 %); only beyond that does the
+        // column widen, so neighbouring readings never overlap.
+        val scale = if (rubyM != null && rubyM.width > baseM.width) maxOf(MIN_RUBY_SCALE_X, baseM.width.toFloat() / rubyM.width) else 1f
+        val rubyWidth = rubyM?.let { (it.width * scale).roundToInt() } ?: 0
+        val width = maxOf(baseM.width, rubyWidth)
+        layout(width, top + baseM.height) {
+            rubyM?.placeWithLayer(((width - rubyM.width) / 2f).roundToInt(), (top - rubyM.height).coerceAtLeast(0)) { scaleX = scale }
+            baseM.place((width - baseM.width) / 2, top)
         }
     }
 }
