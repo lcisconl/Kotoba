@@ -28,6 +28,7 @@ mod review;
 pub mod time;
 mod user;
 mod word;
+mod work;
 
 pub use admin::*;
 pub use analysis::*;
@@ -42,3 +43,4 @@ pub use misc::*;
 pub use review::*;
 pub use user::*;
 pub use word::*;
+pub use work::*;

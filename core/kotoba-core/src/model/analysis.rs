@@ -173,6 +173,9 @@ pub struct Analysis {
     /// Image sources only.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub image: Option<AnalysisImage>,
+    /// Parts of imported works only: the work and the neighbouring parts.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub work: Option<super::work::WorkPosition>,
 }
 
 /// `Paged<SourceSummary>`.

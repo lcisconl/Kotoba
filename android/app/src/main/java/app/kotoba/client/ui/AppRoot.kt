@@ -63,6 +63,8 @@ import app.kotoba.client.ui.screens.AdminScreen
 import app.kotoba.client.ui.screens.GrammarScreen
 import app.kotoba.client.ui.screens.ImportImageScreen
 import app.kotoba.client.ui.screens.ImportTextScreen
+import app.kotoba.client.ui.screens.ImportWorkScreen
+import app.kotoba.client.ui.screens.WorkScreen
 import app.kotoba.client.ui.screens.LevelWordsScreen
 import app.kotoba.client.ui.screens.LevelsScreen
 import app.kotoba.client.ui.screens.LibraryTab
@@ -129,6 +131,10 @@ private fun MainNav(model: AppModel, audio: AudioPlayer) {
                     ImportTextScreen(it.arguments?.getBoolean("url") ?: false)
                 }
                 composable("import/image") { ImportImageScreen() }
+                composable("import/work?paste={paste}", listOf(navArgument("paste") { type = NavType.BoolType; defaultValue = false })) {
+                    ImportWorkScreen(it.arguments?.getBoolean("paste") ?: false)
+                }
+                composable("work/{id}", listOf(navArgument("id") { type = NavType.LongType })) { WorkScreen(it.arguments!!.getLong("id")) }
                 composable("source/{id}", listOf(navArgument("id") { type = NavType.LongType })) { SourceScreen(it.arguments!!.getLong("id")) }
                 composable("word/{id}", listOf(navArgument("id") { type = NavType.LongType })) { WordScreen(it.arguments!!.getLong("id")) }
                 composable("grammar/{id}", listOf(navArgument("id") { type = NavType.LongType })) { GrammarScreen(it.arguments!!.getLong("id")) }

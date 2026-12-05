@@ -49,6 +49,9 @@ pub(crate) fn known_error_message(code: &str) -> Option<&'static str> {
         "server_url_missing" => "请先设置服务器地址",
         "timeout" => "请求超时",
         "server" => "服务器出错了",
+        "empty_text" => "文本不能为空",
+        "work_file_too_large" => "文件不能超过 12 MB",
+        "work_text_too_long" => "作品最多 2,000,000 字",
         "unknown" => UNKNOWN_ERROR,
         _ => return None,
     })

@@ -43,6 +43,7 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.outlined.MenuBook
 import androidx.compose.material.icons.outlined.AutoAwesome
 import androidx.compose.material.icons.outlined.CameraAlt
 import androidx.compose.material.icons.outlined.DocumentScanner
@@ -56,6 +57,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.saveable.Saver
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
@@ -93,6 +95,12 @@ import kotlinx.coroutines.withContext
 import java.io.File
 
 private const val ANALYZE_TEXT_MAX_LENGTH = 50_000
+
+/**
+ * Saves pasted text in the instance state only while it is short: a long paste (a whole novel)
+ * would overflow the saved-state Binder transaction when the app goes to the background.
+ */
+internal val BoundedTextSaver = Saver<String, String>(save = { it.takeIf { s -> s.length <= ANALYZE_TEXT_MAX_LENGTH } }, restore = { it })
 private val URL_RE = Regex("^https?://[^\\s/$.?#].[^\\s]*$", RegexOption.IGNORE_CASE)
 
 /** Import pasted Japanese text or a web page; opens the reading view of the new source. */
@@ -102,7 +110,7 @@ fun ImportTextScreen(urlMode: Boolean) {
     val c = Kotoba.colors
     val scope = rememberCoroutineScope()
     var url by rememberSaveable { mutableStateOf(urlMode) }
-    var text by rememberSaveable { mutableStateOf("") }
+    var text by rememberSaveable(stateSaver = BoundedTextSaver) { mutableStateOf("") }
     var address by rememberSaveable { mutableStateOf("") }
     var busy by remember { mutableStateOf(false) }
     var error by remember { mutableStateOf<String?>(null) }
@@ -144,6 +152,19 @@ fun ImportTextScreen(urlMode: Boolean) {
                     singleLine = false, minLines = 9, maxLines = 18, error = if (tooLong) "最多 ${"%,d".format(ANALYZE_TEXT_MAX_LENGTH)} 字" else null,
                 )
                 Caption("${"%,d".format(text.length)} / ${"%,d".format(ANALYZE_TEXT_MAX_LENGTH)}", Modifier.fillMaxWidth(), align = TextAlign.End)
+                if (tooLong) {
+                    // A whole novel or script: import it as a work, split into chapters.
+                    Caption(Zh.Works.tooLongHint, color = c.textSecondary)
+                    KButton(
+                        Zh.Works.asWork,
+                        {
+                            app.cache.put(WORK_DRAFT_KEY, text)
+                            app.nav.popBackStack()
+                            app.nav.navigate("import/work?paste=true")
+                        },
+                        variant = ButtonVariant.Secondary, icon = Icons.AutoMirrored.Outlined.MenuBook, fullWidth = true, enabled = !busy,
+                    )
+                }
             } else {
                 KTextField(
                     address, { address = it }, label = Zh.Reading.importUrl, placeholder = Zh.Reading.urlPlaceholder,

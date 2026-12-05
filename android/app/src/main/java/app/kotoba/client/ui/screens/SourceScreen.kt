@@ -24,6 +24,18 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.LazyListState
+import androidx.compose.foundation.lazy.rememberLazyListState
+import androidx.compose.foundation.layout.fillMaxHeight
+import androidx.compose.foundation.layout.navigationBarsPadding
+import androidx.compose.material.icons.automirrored.filled.ArrowForward
+import androidx.compose.material.icons.automirrored.filled.KeyboardArrowLeft
+import androidx.compose.material.icons.automirrored.filled.KeyboardArrowRight
+import androidx.compose.runtime.snapshotFlow
+import androidx.compose.ui.platform.LocalContext
+import app.kotoba.core.WorkDetail
+import app.kotoba.core.WorkPosition
+import kotlinx.coroutines.flow.collectLatest
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -169,6 +181,38 @@ fun SourceScreen(id: Long) {
     val textView = !isImage || !imageTab
     val onChanged: () -> Unit = { version++ }
 
+    // A part of a work: previous / next part, the table of contents, and the scroll position kept
+    // on the device so the part opens where it was left.
+    val work = summary?.work
+    val context = LocalContext.current
+    val savedPosition = remember(id) { ReadingPositions.get(context, id) }
+    val listState = rememberLazyListState(savedPosition?.first ?: 0, savedPosition?.second ?: 0)
+    if (work != null) {
+        LaunchedEffect(listState, id) {
+            snapshotFlow { listState.firstVisibleItemIndex to listState.firstVisibleItemScrollOffset }
+                .collectLatest { (index, offset) ->
+                    delay(400)
+                    ReadingPositions.put(context, id, index, offset)
+                }
+        }
+    }
+    // The table of contents, for the title of the next part (usually cached by the works screens).
+    val toc = rememberAsync(work?.id) {
+        work?.let { w -> app.cache.get<WorkDetail>(workCacheKey(w.id)) ?: app.core.getWork(w.id).also { app.cache.put(workCacheKey(w.id), it) } }
+    }
+    val nextTitle = work?.nextSourceId?.let { n -> toc.data?.parts?.firstOrNull { it.sourceId == n }?.title }
+    /** Replaces this reader with another part (back still leads to where the reading started). */
+    fun openPart(target: Long) {
+        val current = app.nav.currentBackStackEntry?.destination?.id
+        app.nav.navigate("source/$target") { if (current != null) popUpTo(current) { inclusive = true } }
+    }
+    /** Back to the table of contents when the reading started there, else opens it. */
+    fun openToc(workId: Long) {
+        val prev = app.nav.previousBackStackEntry
+        if (prev?.destination?.route == "work/{id}" && prev.arguments?.getLong("id") == workId) app.nav.popBackStack()
+        else app.nav.navigate("work/$workId")
+    }
+
     Scaffold(
         containerColor = c.background,
         topBar = {
@@ -181,7 +225,11 @@ fun SourceScreen(id: Long) {
                         Icon(if (furigana) Icons.Filled.TextFields else Icons.Outlined.TextFields, if (furigana) Zh.Reading.furiganaOff else Zh.Reading.furiganaOn, tint = if (furigana) c.primary else c.textSecondary)
                     }
                 }
-                if (summary?.sourceId != null) {
+                if (work != null) {
+                    IconButton({ openToc(work.id) }) { Icon(Icons.AutoMirrored.Outlined.List, Zh.Works.toc, tint = c.textSecondary) }
+                }
+                // A part is deleted with its work (table of contents), not on its own.
+                if (summary?.sourceId != null && work == null) {
                     IconButton({
                         confirm = ConfirmRequest("${Zh.Reading.deleteSource}「${summary.title ?: ""}」？", Zh.Reading.deleteSourceConfirm, Zh.Common.delete, true) {
                             scope.launch {
@@ -195,6 +243,16 @@ fun SourceScreen(id: Long) {
                         }
                     }) { Icon(Icons.Outlined.Delete, Zh.Reading.deleteSource) }
                 }
+            }
+        },
+        bottomBar = {
+            if (work != null) {
+                PartNavBar(
+                    work,
+                    onPrev = work.prevSourceId?.let { prev -> { openPart(prev) } },
+                    onToc = { openToc(work.id) },
+                    onNext = work.nextSourceId?.let { next -> { openPart(next) } },
+                )
             }
         },
     ) { padding ->
@@ -217,6 +275,11 @@ fun SourceScreen(id: Long) {
                             onGrammar = { token -> grammarPick = GrammarPick(runCatching { r.hitsAt(token.sentenceIndex, token.key, false) }.getOrDefault(emptyList()), token.sentenceIndex) },
                             onSentence = { panel = it },
                             onSplit = { key -> split = if (key in split) split - key else split + key },
+                            listState = listState,
+                            header = work?.let { w -> { PartHeader(w) { openToc(w.id) } } },
+                            footer = work?.let { w ->
+                                { PartFooter(w, nextTitle, onNext = { w.nextSourceId?.let(::openPart) }, onToc = { openToc(w.id) }) }
+                            },
                         )
                     }
                 }
@@ -253,12 +316,16 @@ private fun ReadingView(
     onGrammar: (ReaderToken) -> Unit,
     onSentence: (UInt) -> Unit,
     onSplit: (String) -> Unit,
+    listState: LazyListState = rememberLazyListState(),
+    header: (@Composable () -> Unit)? = null,
+    footer: (@Composable () -> Unit)? = null,
 ) {
     val doc = remember(reader, options) { reader.document(options) }
     val summary = remember(reader) { reader.summary() }
-    LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(start = Space.lg, end = Space.lg, bottom = 48.dp)) {
+    LazyColumn(Modifier.fillMaxSize(), listState, contentPadding = PaddingValues(start = Space.lg, end = Space.lg, bottom = 48.dp)) {
         item {
             Column(Modifier.padding(top = Space.lg, bottom = 4.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                header?.invoke()
                 summary.title?.takeIf { it.isNotBlank() }?.let { Heading(it) }
                 reader.difficulty()?.let { DifficultySummary(it) }
                 if (summary.hasCompounds) Caption("长按可拆分复合词")
@@ -267,6 +334,78 @@ private fun ReadingView(
         items(doc.paragraphs, key = { it.key }) { p ->
             Paragraph(p, doc.reserveRubySpace, options.showFurigana, selectedKey, onToken, onGrammar, onSentence, onSplit)
         }
+        if (footer != null) item(key = "footer") { footer() }
+    }
+}
+
+// =============================================================================================
+// Parts of a work: breadcrumb, end-of-part navigation, bottom bar
+// =============================================================================================
+
+/** "魔法使いの夜 · 第三章" above the part title; opens the table of contents. */
+@Composable
+private fun PartHeader(work: WorkPosition, onToc: () -> Unit) {
+    val c = Kotoba.colors
+    Row(
+        Modifier.clip(RoundedCornerShape(6.dp)).clickable(onClick = onToc).padding(vertical = 2.dp),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(6.dp),
+    ) {
+        Icon(Icons.AutoMirrored.Outlined.List, null, tint = c.primary, modifier = Modifier.size(16.dp))
+        Caption(listOfNotNull(work.title, work.chapter?.takeIf { it != work.title }).joinToString(" · "), color = c.primary, maxLines = 1)
+        Caption(Zh.Works.partOf(work.index + 1, work.count))
+    }
+}
+
+/** End of a part: a large "下一节" with the next title, or the end of the work. */
+@Composable
+private fun PartFooter(work: WorkPosition, nextTitle: String?, onNext: () -> Unit, onToc: () -> Unit) {
+    val c = Kotoba.colors
+    Column(Modifier.fillMaxWidth().padding(top = Space.xl), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+        KDivider()
+        if (work.nextSourceId != null) {
+            KButton(Zh.Works.next, onNext, Modifier.padding(top = 6.dp), icon = Icons.AutoMirrored.Filled.ArrowForward, fullWidth = true, size = ButtonSize.Lg)
+            nextTitle?.let { Caption(Zh.Works.nextTitle(it), Modifier.fillMaxWidth(), align = TextAlign.Center, maxLines = 2) }
+        } else {
+            Caption(Zh.Works.theEnd, Modifier.fillMaxWidth().padding(top = 6.dp), align = TextAlign.Center, color = c.textSecondary)
+            KButton(Zh.Works.toc, onToc, icon = Icons.AutoMirrored.Outlined.List, variant = ButtonVariant.Secondary, fullWidth = true)
+        }
+    }
+}
+
+/** ‹ 上一节 | 第 12 / 130 节 (目录) | 下一节 › */
+@Composable
+private fun PartNavBar(work: WorkPosition, onPrev: (() -> Unit)?, onToc: () -> Unit, onNext: (() -> Unit)?) {
+    val c = Kotoba.colors
+    Column(Modifier.fillMaxWidth().background(c.surface).navigationBarsPadding()) {
+        KDivider()
+        Row(Modifier.fillMaxWidth().height(52.dp), verticalAlignment = Alignment.CenterVertically) {
+            PartNavButton(Zh.Works.prev, Icons.AutoMirrored.Filled.KeyboardArrowLeft, leading = true, onClick = onPrev, modifier = Modifier.weight(1f))
+            Column(
+                Modifier.weight(1.3f).fillMaxHeight().clickable(onClick = onToc).semantics { contentDescription = Zh.Works.toc },
+                horizontalAlignment = Alignment.CenterHorizontally,
+                verticalArrangement = Arrangement.Center,
+            ) {
+                Text(Zh.Works.partOf(work.index + 1, work.count), color = c.text, fontSize = 14.sp, fontWeight = FontWeight.Medium, maxLines = 1)
+                work.chapter?.let { Caption(it, maxLines = 1) }
+            }
+            PartNavButton(Zh.Works.next, Icons.AutoMirrored.Filled.KeyboardArrowRight, leading = false, onClick = onNext, modifier = Modifier.weight(1f))
+        }
+    }
+}
+
+@Composable
+private fun PartNavButton(label: String, icon: androidx.compose.ui.graphics.vector.ImageVector, leading: Boolean, onClick: (() -> Unit)?, modifier: Modifier) {
+    val c = Kotoba.colors
+    val color = if (onClick != null) c.primary else c.textMuted.copy(alpha = 0.5f)
+    Row(
+        modifier.fillMaxHeight().clickable(enabled = onClick != null) { onClick?.invoke() },
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.Center,
+    ) {
+        if (leading) Icon(icon, null, tint = color, modifier = Modifier.size(22.dp))
+        Text(label, color = color, fontSize = 15.sp, fontWeight = FontWeight.Medium)
+        if (!leading) Icon(icon, null, tint = color, modifier = Modifier.size(22.dp))
     }
 }
 

@@ -20,6 +20,7 @@ mod library;
 mod media;
 mod reading;
 mod review;
+mod works;
 
 use std::sync::{Arc, RwLock};
 

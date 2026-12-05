@@ -13,6 +13,10 @@ pub const PASSWORD_MAX_LENGTH: usize = 128;
 pub const ANALYZE_TEXT_MAX_LENGTH: usize = 50_000;
 /// `/analyze/image` upload limit in bytes (jpeg/png/webp).
 pub const ANALYZE_IMAGE_MAX_BYTES: usize = 15 * 1024 * 1024;
+/// `POST /works` upload limit in bytes (.txt in UTF-8, UTF-16 with BOM or Shift_JIS).
+pub const WORK_FILE_MAX_BYTES: usize = 12 * 1024 * 1024;
+/// `POST /works` maximum text length (UTF-16 units, after line endings are normalised).
+pub const WORK_TEXT_MAX_LENGTH: usize = 2_000_000;
 /// Poll interval for `/jobs/{id}` while queued/running.
 pub const JOB_POLL_INTERVAL_MS: u64 = 1_500;
 /// Poll interval for `/dict/lookup` while `aiGlossPending`.

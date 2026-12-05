@@ -120,6 +120,20 @@ Single-shot methods return the current state; the UI calls them again while a fl
 | `analyzeImage(image, mode, title) -> AnalyzeImageAccepted` | `{jobId, sourceId}` |
 | `getJob(id) -> ServerJob`, `waitJob(id) -> ServerJob` | progress / wait until done or failed |
 
+### Works (long texts split into chapters and parts)
+
+| Method | Notes |
+|---|---|
+| `listWorks(cursor) -> PagedWorkSummary` | newest first, 20 per page; `lastSourceId` / `lastIndex` = "继续阅读" |
+| `getWork(id) -> WorkDetail` | table of contents: parts in reading order, `chapter` groups them, `ready` = analysed |
+| `importWorkFile(bytes, fileName, title) -> WorkDetail` | .txt ≤ 12 MB (UTF-8, UTF-16 with BOM, Shift_JIS); title defaults to the file name |
+| `importWorkText(text, title) -> WorkDetail` | pasted text ≤ 2 000 000 characters |
+| `deleteWork(id)` | deletes all parts (saved words stay) |
+
+A part opens with `openSource(sourceId)`; the server analyses a part that is not ready on the spot
+(slower) and records it as the work's last part. `Reader.summary().work` (`WorkPosition`) gives
+the work, chapter, 0-based `index` / `count` and `prevSourceId` / `nextSourceId`.
+
 ### Source reader (`app/source/[id].tsx`, `TokenSheet`, `GrammarSheet`, `SentencePanel`)
 
 `openSource(id) -> Reader` (object). The `Reader` is pure and synchronous:

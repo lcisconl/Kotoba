@@ -3,7 +3,8 @@
 use super::client::{ApiClient, Binary, Call, MultipartSpec, timeouts};
 use crate::CoreError;
 use crate::model::limits::{
-    ANALYZE_IMAGE_MAX_BYTES, ANALYZE_TEXT_MAX_LENGTH, EXPLAIN_MAX_LENGTH, TTS_TEXT_MAX_LENGTH, utf16_len,
+    ANALYZE_IMAGE_MAX_BYTES, ANALYZE_TEXT_MAX_LENGTH, EXPLAIN_MAX_LENGTH, TTS_TEXT_MAX_LENGTH, WORK_FILE_MAX_BYTES,
+    WORK_TEXT_MAX_LENGTH, utf16_len,
 };
 use crate::model::*;
 
@@ -264,6 +265,61 @@ impl ApiClient {
     /// `DELETE /sources/{id}` (204).
     pub async fn delete_source(&self, id: i64) -> Result<(), CoreError> {
         self.unit(Call::delete(format!("/sources/{id}"))).await
+    }
+
+    // =========================================================================================
+    // Works
+    // =========================================================================================
+
+    /// `GET /works` (newest first).
+    pub async fn list_works(&self, cursor: Option<&str>, limit: Option<i32>) -> Result<PagedWorkSummary, CoreError> {
+        let mut q = Vec::new();
+        if let Some(c) = cursor.filter(|c| !c.is_empty()) {
+            q.push(("cursor".to_owned(), c.to_owned()));
+        }
+        if let Some(l) = limit {
+            q.push(("limit".to_owned(), l.to_string()));
+        }
+        self.json(Call::get("/works").query(q)).await
+    }
+
+    /// `GET /works/{id}`: the work and its parts in reading order.
+    pub async fn get_work(&self, id: i64) -> Result<WorkDetail, CoreError> {
+        self.json(Call::get(format!("/works/{id}"))).await
+    }
+
+    /// `POST /works` (multipart `file`, `title?`) -> 201 `WorkDetail`. The server splits the text
+    /// into chapters and parts and analyses them in the background.
+    pub async fn import_work(&self, bytes: Vec<u8>, file_name: Option<String>, title: Option<String>) -> Result<WorkDetail, CoreError> {
+        if bytes.is_empty() {
+            return Err(CoreError::InvalidInput { reason: "empty file".into() });
+        }
+        if bytes.len() > WORK_FILE_MAX_BYTES {
+            return Err(CoreError::InvalidInput { reason: "file larger than 12 MB".into() });
+        }
+        let file_name = file_name.filter(|n| !n.trim().is_empty()).unwrap_or_else(|| "work.txt".into());
+        let mut fields = Vec::new();
+        if let Some(title) = title.map(|t| t.trim().to_owned()).filter(|t| !t.is_empty()) {
+            fields.push(("title", title));
+        }
+        let spec = MultipartSpec { file_field: "file", file_name, mime_type: "text/plain".into(), bytes, fields };
+        self.json(Call::post("/works").multipart(spec).timeout(timeouts::UPLOAD)).await
+    }
+
+    /// `POST /works` with JSON `{ title?, text }` (pasted text) -> 201 `WorkDetail`.
+    pub async fn create_work(&self, body: &CreateWorkRequest) -> Result<WorkDetail, CoreError> {
+        if body.text.trim().is_empty() {
+            return Err(CoreError::InvalidInput { reason: "empty text".into() });
+        }
+        if utf16_len(&body.text) > WORK_TEXT_MAX_LENGTH {
+            return Err(CoreError::InvalidInput { reason: format!("text longer than {WORK_TEXT_MAX_LENGTH} characters") });
+        }
+        self.json(Call::post("/works").json(body)?.timeout(timeouts::UPLOAD)).await
+    }
+
+    /// `DELETE /works/{id}` (204; deletes its parts).
+    pub async fn delete_work(&self, id: i64) -> Result<(), CoreError> {
+        self.unit(Call::delete(format!("/works/{id}"))).await
     }
 
     // =========================================================================================

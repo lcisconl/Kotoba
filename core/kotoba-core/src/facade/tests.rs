@@ -341,3 +341,67 @@ async fn source_images_are_not_shared_between_servers() {
     env.core.clear_cache().unwrap();
     assert_eq!(env.core.cache_usage().image_bytes, 0);
 }
+
+#[tokio::test]
+async fn works_list_import_and_part_position() {
+    let env = signed_in_and_synced().await;
+    let summary = json!({
+        "id": 2, "title": "魔法使いの夜", "createdAt": "2026-12-06T01:02:03.000Z", "charCount": 571241,
+        "partCount": 3, "readyCount": 2, "chapterCount": 2, "lastSourceId": 141, "lastIndex": 1, "difficulty": null
+    });
+    let detail = json!({
+        "work": summary,
+        "parts": [
+            {"sourceId": 140, "index": 0, "chapter": "序章", "title": "序章", "charCount": 3900, "ready": true, "difficulty": null},
+            {"sourceId": 141, "index": 1, "chapter": "第一章", "title": "第一章 (1/2)", "charCount": 4100, "ready": true, "difficulty": null},
+            {"sourceId": 142, "index": 2, "chapter": "第一章", "title": "第一章 (2/2)", "charCount": 2000, "ready": false, "difficulty": null}
+        ]
+    });
+    Mock::given(method("GET"))
+        .and(path("/api/works"))
+        .respond_with(ResponseTemplate::new(200).set_body_json(json!({"items": [summary], "nextCursor": null})))
+        .mount(&env.server)
+        .await;
+    Mock::given(method("GET")).and(path("/api/works/2")).respond_with(ResponseTemplate::new(200).set_body_json(detail.clone())).mount(&env.server).await;
+    Mock::given(method("POST")).and(path("/api/works")).respond_with(ResponseTemplate::new(201).set_body_json(detail.clone())).mount(&env.server).await;
+    Mock::given(method("DELETE")).and(path("/api/works/2")).respond_with(ResponseTemplate::new(204)).mount(&env.server).await;
+    let mut part = fixture("analyze_text.json");
+    let mut source = fixture("sources.json")["items"][0].clone();
+    source["id"] = json!(141);
+    source["type"] = json!("text");
+    part["source"] = source;
+    part["work"] = json!({"id": 2, "title": "魔法使いの夜", "chapter": "第一章", "index": 1, "count": 3, "prevSourceId": 140, "nextSourceId": 142});
+    Mock::given(method("GET")).and(path("/api/sources/141")).respond_with(ResponseTemplate::new(200).set_body_json(part)).mount(&env.server).await;
+
+    let page = env.core.list_works(None).await.unwrap();
+    assert_eq!(page.items.len(), 1);
+    assert_eq!(page.items[0].last_source_id, Some(141));
+    let toc = env.core.get_work(2).await.unwrap();
+    assert_eq!(toc.parts.len(), 3);
+    assert!(!toc.parts[2].ready);
+
+    let before = env.events.count(|e| matches!(e, CoreEvent::LibraryChanged));
+    let imported = env.core.import_work_file("第一章\n本文".as_bytes().to_vec(), Some("mahoyo.txt".into()), None).await.unwrap();
+    assert_eq!(imported.work.id, 2);
+    env.core.import_work_text("本文".into(), Some(" 魔法使いの夜 ".into())).await.unwrap();
+    assert_eq!(env.events.count(|e| matches!(e, CoreEvent::LibraryChanged)), before + 2);
+    let posts: Vec<_> =
+        env.server.received_requests().await.unwrap().into_iter().filter(|r| r.method.as_str() == "POST" && r.url.path() == "/api/works").collect();
+    assert_eq!(posts.len(), 2);
+    let ct = posts[0].headers.get("content-type").unwrap().to_str().unwrap().to_owned();
+    assert!(ct.starts_with("multipart/form-data"), "{ct}");
+    let body: Value = serde_json::from_slice(&posts[1].body).unwrap();
+    assert_eq!(body, json!({"title": "魔法使いの夜", "text": "本文"}));
+
+    // Local validation, with user-facing texts.
+    let empty = env.core.import_work_text("  \n".into(), None).await.unwrap_err();
+    assert_eq!(empty.user_message(), "文本不能为空");
+    let big = env.core.import_work_file(vec![b'a'; crate::model::limits::WORK_FILE_MAX_BYTES + 1], None, None).await.unwrap_err();
+    assert_eq!(big.user_message(), "文件不能超过 12 MB");
+
+    let reader = env.core.open_source(141).await.unwrap();
+    let pos = reader.summary().work.unwrap();
+    assert_eq!((pos.index, pos.count, pos.prev_source_id, pos.next_source_id), (1, 3, Some(140), Some(142)));
+
+    env.core.delete_work(2).await.unwrap();
+}

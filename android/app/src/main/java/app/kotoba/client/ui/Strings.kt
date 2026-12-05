@@ -78,6 +78,8 @@ object Zh {
         const val sessions = "登录设备"
         const val admin = "管理"
         const val about = "关于"
+        const val work = "目录"
+        const val importWork = "导入作品"
     }
 
     object Auth {
@@ -238,6 +240,44 @@ object Zh {
         const val deleteSourceConfirm = "删除后无法恢复，已加入词库的单词不受影响。"
         const val emptySources = "还没有文章"
         const val emptySourcesHint = "粘贴一段日语文本、网页链接，或拍一张照片开始吧"
+        const val importWork = "导入作品"
+    }
+
+    object Works {
+        const val works = "我的作品"
+        const val empty = "还没有作品"
+        const val emptyHint = "导入整本小说或游戏剧本（.txt），会按章节自动拆分成小节"
+        const val import = "导入作品"
+        const val importing = "导入中…"
+        const val pickFile = "选择 .txt 文件"
+        const val changeFile = "更换文件"
+        const val modeFile = "文件"
+        const val modePaste = "粘贴文本"
+        const val titlePlaceholder = "可选，默认取文件名"
+        const val pastePlaceholder = "在这里粘贴整本小说或剧本…"
+        const val importHint = "按「第N章」、序章、終章、プロローグ、# 标题等行自动分章，每节约 4000 字，导入后在后台逐节分析。支持 UTF-8、UTF-16、Shift_JIS 编码，最大 12 MB。"
+        const val asWork = "作为作品导入（自动分章）"
+        const val tooLongHint = "文本超过单篇上限，可以作为作品导入，按章节拆分阅读"
+        const val continueReading = "继续阅读"
+        const val startReading = "开始阅读"
+        const val lastRead = "上次读到"
+        const val notReady = "待分析"
+        const val toc = "目录"
+        const val prev = "上一节"
+        const val next = "下一节"
+        const val theEnd = "已经是最后一节"
+        const val deleteWork = "删除作品"
+        const val deleteWorkConfirm = "会删除全部章节，无法恢复；已加入词库的单词不受影响。"
+        fun chapters(n: Int) = "$n 章"
+        fun parts(n: Int) = "$n 节"
+        fun partOf(i: Int, n: Int) = "第 $i / $n 节"
+        fun section(i: Int) = "第 $i 节"
+        fun analysing(ready: Int, total: Int) = "后台分析中 $ready / $total"
+        fun nextTitle(t: String) = "下一节：$t"
+        fun chars(n: Int): String = if (n >= 10_000) {
+            val w = Math.round(n / 1000.0) / 10.0
+            (if (w == Math.floor(w)) w.toLong().toString() else w.toString()) + " 万字"
+        } else "%,d 字".format(n)
     }
 
     object Token {
@@ -704,6 +744,9 @@ object Zh {
             "server_url_missing" to "请先设置服务器地址",
             "timeout" to "请求超时",
             "server" to "服务器出错了",
+            "empty_text" to "文本不能为空",
+            "work_file_too_large" to "文件不能超过 12 MB",
+            "work_text_too_long" to "作品最多 2,000,000 字",
             "unknown" to "出现未知错误",
         )
         const val network = "网络连接失败，请检查服务器地址和网络"

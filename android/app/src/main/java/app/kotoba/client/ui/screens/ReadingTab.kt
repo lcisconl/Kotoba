@@ -9,6 +9,7 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
@@ -55,7 +56,6 @@ import app.kotoba.client.ui.components.ConfirmRequest
 import app.kotoba.client.ui.components.DifficultySummary
 import app.kotoba.client.ui.components.EmptyState
 import app.kotoba.client.ui.components.ErrorView
-import app.kotoba.client.ui.components.Heading
 import app.kotoba.client.ui.components.LocalApp
 import app.kotoba.client.ui.components.Segmented
 import app.kotoba.client.ui.components.formatRelativeTime
@@ -67,6 +67,11 @@ import app.kotoba.core.SourceSort
 import app.kotoba.core.SourceSummary
 import app.kotoba.core.SourceType
 import app.kotoba.core.SourcesQuery
+import app.kotoba.core.WorkSummary
+import app.kotoba.client.ui.components.ButtonSize
+import app.kotoba.client.ui.components.KButton
+import app.kotoba.client.ui.components.PollWhile
+import androidx.compose.material.icons.automirrored.outlined.MenuBook
 import kotlinx.coroutines.launch
 
 fun sourceTypeIcon(t: SourceType): ImageVector = when (t) {
@@ -83,6 +88,8 @@ class PagedList<T> {
     var cursor by mutableStateOf<String?>(null)
     var done by mutableStateOf(false)
     var loading by mutableStateOf(false)
+    /** Loading a further page (not a reload of the first one). */
+    var loadingMore by mutableStateOf(false)
     var refreshing by mutableStateOf(false)
     var error by mutableStateOf<Throwable?>(null)
     var loaded by mutableStateOf(false)
@@ -97,6 +104,7 @@ class PagedList<T> {
         if (loading && !reset) return
         if (!reset && done) return
         loading = true
+        loadingMore = !reset
         if (reset) refreshing = pulled && loaded
         try {
             val (page, next) = fetch(if (reset) null else cursor)
@@ -112,6 +120,7 @@ class PagedList<T> {
             error = e
         } finally {
             loading = false
+            loadingMore = false
             refreshing = false
         }
     }
@@ -124,7 +133,7 @@ class PagedList<T> {
     }
 }
 
-/** Reading tab: import entry points and my sources (recent / by difficulty). */
+/** Reading tab: import entry points, my sources (recent / by difficulty) and my works. */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun ReadingTab() {
@@ -132,18 +141,30 @@ fun ReadingTab() {
     val c = Kotoba.colors
     val scope = rememberCoroutineScope()
     var sort by rememberSaveable { mutableStateOf(SourceSort.RECENT) }
+    var showWorks by rememberSaveable { mutableStateOf(false) }
     val list = remember(sort) { app.cache.getOrPut("sources:$sort") { PagedList<SourceSummary>() } }
+    val works = remember { app.cache.getOrPut(WORKS_LIST_KEY) { PagedList<WorkSummary>() } }
     val libraryTick by app.model.libraryTick.collectAsState()
     var confirm by remember { mutableStateOf<ConfirmRequest?>(null) }
     val fetch: suspend (String?) -> Pair<List<SourceSummary>, String?> = { cursor ->
         val page = app.core.listSources(SourcesQuery(sort = sort, sourceType = null, cursor = cursor, limit = 20))
         page.items to page.nextCursor
     }
-    LaunchedEffect(sort, libraryTick) { list.ensureFresh(libraryTick, fetch) }
+    val fetchWorks: suspend (String?) -> Pair<List<WorkSummary>, String?> = { cursor ->
+        val page = app.core.listWorks(cursor)
+        page.items to page.nextCursor
+    }
+    LaunchedEffect(sort, libraryTick, showWorks) { if (!showWorks) list.ensureFresh(libraryTick, fetch) }
+    // Works: reloaded every time they are shown (the part read last changes while reading).
+    LaunchedEffect(libraryTick, showWorks) { if (showWorks) works.load(true, fetchWorks) }
+    PollWhile(showWorks && works.items.analysing(), ANALYSIS_POLL_MS) { if (!works.loading) scope.launch { works.load(true, fetchWorks) } }
     val listState = rememberLazyListState()
-    LoadMoreEffect(listState, { list.loaded && !list.done && !list.loading }) { list.load(false, fetch) }
+    LoadMoreEffect(listState, {
+        if (showWorks) works.loaded && !works.done && !works.loading else list.loaded && !list.done && !list.loading
+    }) { if (showWorks) works.load(false, fetchWorks) else list.load(false, fetch) }
+    val refreshing = if (showWorks) works.refreshing else list.refreshing
 
-    PullToRefreshBox(list.refreshing, { scope.launch { list.load(true, fetch, pulled = true) } }, Modifier.fillMaxSize()) {
+    PullToRefreshBox(refreshing, { scope.launch { if (showWorks) works.load(true, fetchWorks, pulled = true) else list.load(true, fetch, pulled = true) } }, Modifier.fillMaxSize()) {
         LazyColumn(Modifier.fillMaxSize(), listState, contentPadding = androidx.compose.foundation.layout.PaddingValues(Space.lg), verticalArrangement = Arrangement.spacedBy(10.dp)) {
             item {
                 Column(verticalArrangement = Arrangement.spacedBy(Space.lg), modifier = Modifier.padding(bottom = Space.xs)) {
@@ -151,12 +172,70 @@ fun ReadingTab() {
                         ImportButton(Icons.Outlined.ContentPaste, Zh.Reading.importText, Modifier.weight(1f)) { app.nav.navigate("import/text?url=false") }
                         ImportButton(Icons.Outlined.Link, Zh.Reading.importUrl, Modifier.weight(1f)) { app.nav.navigate("import/text?url=true") }
                         ImportButton(Icons.Outlined.CameraAlt, Zh.Reading.importImage, Modifier.weight(1f)) { app.nav.navigate("import/image") }
+                        ImportButton(Icons.AutoMirrored.Outlined.MenuBook, Zh.Reading.importWork, Modifier.weight(1f)) { app.nav.navigate("import/work?paste=false") }
                     }
-                    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                        Heading(Zh.Reading.sources, Modifier.weight(1f), size = 18)
-                        Segmented(listOf(SourceSort.RECENT to Zh.Reading.sortRecent, SourceSort.DIFFICULTY to Zh.Reading.sortDifficulty), sort, { sort = it }, Modifier.width(160.dp))
+                    // Fixed height: the row does not jump when the sort switch hides for works.
+                    Row(Modifier.heightIn(min = 44.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                        Row(Modifier.weight(1f), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(16.dp)) {
+                            HeadingTab(Zh.Reading.sources, !showWorks) { showWorks = false }
+                            HeadingTab(Zh.Works.works, showWorks) { showWorks = true }
+                        }
+                        if (!showWorks) {
+                            Segmented(listOf(SourceSort.RECENT to Zh.Reading.sortRecent, SourceSort.DIFFICULTY to Zh.Reading.sortDifficulty), sort, { sort = it }, Modifier.width(120.dp))
+                        }
                     }
                 }
+            }
+            if (showWorks) {
+                items(works.items, key = { "work:" + it.id }) { w ->
+                    WorkRow(
+                        w,
+                        onOpen = { app.nav.navigate("work/${w.id}") },
+                        onContinue = {
+                            val last = w.lastSourceId
+                            if (last != null) {
+                                app.openPart(last)
+                            } else {
+                                scope.launch {
+                                    try {
+                                        app.startWork(w.id)
+                                    } catch (e: kotlinx.coroutines.CancellationException) {
+                                        throw e
+                                    } catch (e: Exception) {
+                                        app.toast(errorMessage(e))
+                                    }
+                                }
+                            }
+                        },
+                        onLongClick = {
+                            confirm = ConfirmRequest("${Zh.Works.deleteWork}「${w.title}」？", Zh.Works.deleteWorkConfirm, Zh.Common.delete, true) {
+                                scope.launch {
+                                    try {
+                                        app.deleteWork(w.id)
+                                    } catch (e: kotlinx.coroutines.CancellationException) {
+                                        throw e
+                                    } catch (e: Exception) {
+                                        app.toast(errorMessage(e))
+                                    }
+                                }
+                            }
+                        },
+                    )
+                }
+                if (works.items.isEmpty()) {
+                    item {
+                        when {
+                            !works.loaded && works.error == null -> Box(Modifier.fillMaxWidth().padding(Space.xxl), Alignment.Center) { CircularProgressIndicator() }
+                            works.error != null -> ErrorView(works.error!!, { scope.launch { works.load(true, fetchWorks) } })
+                            else -> EmptyState(Zh.Works.empty, hint = Zh.Works.emptyHint, icon = Icons.AutoMirrored.Outlined.MenuBook) {
+                                KButton(Zh.Works.import, { app.nav.navigate("import/work?paste=false") }, size = ButtonSize.Sm)
+                            }
+                        }
+                    }
+                } else if (works.loadingMore) {
+                    item { Box(Modifier.fillMaxWidth().padding(Space.lg), Alignment.Center) { CircularProgressIndicator(Modifier.size(24.dp)) } }
+                }
+                return@LazyColumn
             }
             items(list.items, key = { it.id }) { s ->
                 SourceRow(s, onClick = { app.nav.navigate("source/${s.id}") }, onLongClick = {
@@ -186,6 +265,19 @@ fun ReadingTab() {
         }
     }
     ConfirmHost(confirm) { confirm = null }
+}
+
+/** "我的文章 | 我的作品": the selected one is a heading, the other a muted link. */
+@Composable
+private fun HeadingTab(label: String, selected: Boolean, onClick: () -> Unit) {
+    val c = Kotoba.colors
+    Text(
+        label,
+        Modifier.clip(RoundedCornerShape(6.dp)).combinedClickable(onClick = onClick).padding(vertical = 2.dp),
+        color = if (selected) c.text else c.textMuted,
+        fontSize = 18.sp,
+        fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Medium,
+    )
 }
 
 @Composable

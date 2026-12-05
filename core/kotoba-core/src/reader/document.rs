@@ -4,7 +4,7 @@
 
 use std::collections::HashSet;
 
-use crate::model::{Analysis, AnalyzedToken, JlptLevel, LevelCounts, RubySegment, Sentence, WordStatus};
+use crate::model::{Analysis, AnalyzedToken, JlptLevel, LevelCounts, RubySegment, Sentence, WordStatus, WorkPosition};
 
 use super::look::{TokenLook, build_paragraphs_with, token_key, token_look};
 use super::marks::{GrammarMark, MarkedPiece, grammar_marks, split_by_marks};
@@ -179,6 +179,8 @@ pub struct ReaderSummary {
     pub distribution: LevelCounts,
     /// Show the level distribution bar (token count > 0).
     pub show_distribution: bool,
+    /// Parts of imported works: the work title and the previous / next part.
+    pub work: Option<WorkPosition>,
 }
 
 pub(crate) fn summary(analysis: &Analysis) -> ReaderSummary {
@@ -203,6 +205,7 @@ pub(crate) fn summary(analysis: &Analysis) -> ReaderSummary {
         show_level_split: d.suggested_level.is_some() || d.grammar_suggested_level.is_some(),
         distribution: d.distribution,
         show_distribution: d.token_count > 0,
+        work: analysis.work.clone(),
     }
 }
 
