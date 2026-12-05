@@ -1,9 +1,13 @@
 package app.kotoba.client
 
+import android.content.BroadcastReceiver
 import android.content.Context
+import android.content.Intent
+import android.content.IntentFilter
 import android.net.ConnectivityManager
 import android.net.Network
 import android.util.Log
+import androidx.core.content.ContextCompat
 import androidx.lifecycle.DefaultLifecycleObserver
 import androidx.lifecycle.LifecycleOwner
 import androidx.lifecycle.ProcessLifecycleOwner
@@ -24,6 +28,7 @@ import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
+import java.util.TimeZone
 
 /**
  * App-wide state fed by the core's [CoreEvent]s: session, settings, sync status and two
@@ -49,6 +54,7 @@ class AppModel(val core: KotobaCore, context: Context) : CoreListener {
     val libraryTick: StateFlow<Int> = _libraryTick.asStateFlow()
 
     private var ticker: Job? = null
+    private var timeZone: String = TimeZone.getDefault().id
 
     init {
         core.setListener(this)
@@ -65,6 +71,7 @@ class AppModel(val core: KotobaCore, context: Context) : CoreListener {
         }
         ProcessLifecycleOwner.get().lifecycle.addObserver(object : DefaultLifecycleObserver {
             override fun onStart(owner: LifecycleOwner) {
+                syncTimeZone()
                 autoSync()
                 ticker?.cancel()
                 ticker = scope.launch {
@@ -79,6 +86,17 @@ class AppModel(val core: KotobaCore, context: Context) : CoreListener {
                 ticker?.cancel()
             }
         })
+        // Local days (new-card budgets, stats, X-Timezone) follow the device zone, as JS Date does in Expo.
+        ContextCompat.registerReceiver(
+            context,
+            object : BroadcastReceiver() {
+                override fun onReceive(c: Context?, intent: Intent?) {
+                    syncTimeZone()
+                }
+            },
+            IntentFilter(Intent.ACTION_TIMEZONE_CHANGED),
+            ContextCompat.RECEIVER_NOT_EXPORTED,
+        )
         val cm = context.getSystemService(ConnectivityManager::class.java)
         cm?.registerDefaultNetworkCallback(object : ConnectivityManager.NetworkCallback() {
             override fun onAvailable(network: Network) {
@@ -98,6 +116,20 @@ class AppModel(val core: KotobaCore, context: Context) : CoreListener {
             CoreEvent.ReviewDataChanged -> _reviewTick.update { it + 1 }
             CoreEvent.LibraryChanged -> _libraryTick.update { it + 1 }
         }
+    }
+
+    /** Passes a changed device time zone to the core and reloads the review counts. */
+    private fun syncTimeZone() {
+        val tz = TimeZone.getDefault().id
+        if (tz == timeZone) return
+        timeZone = tz
+        core.setTimeZone(tz)
+        _reviewTick.update { it + 1 }
+    }
+
+    /** Sources / words changed through a call that does not emit [CoreEvent.LibraryChanged] (job polling). */
+    fun libraryChanged() {
+        _libraryTick.update { it + 1 }
     }
 
     fun autoSync() {

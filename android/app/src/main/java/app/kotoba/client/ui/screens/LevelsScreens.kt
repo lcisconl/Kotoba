@@ -23,7 +23,13 @@ import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.outlined.CheckCircle
 import androidx.compose.material.icons.outlined.DoneAll
 import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Scaffold
+import androidx.compose.material3.pulltorefresh.PullToRefreshBox
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.style.TextAlign
+import org.json.JSONObject
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
@@ -73,8 +79,9 @@ import kotlinx.coroutines.launch
 import kotlin.math.roundToInt
 
 /** JLPT N5..N1: total words vs in my library vs known; tap a level to browse it. */
+@OptIn(ExperimentalMaterial3Api::class)
 @Composable
-fun LevelsScreen(grammar: Boolean) {
+fun LevelsScreen() {
     val app = LocalApp.current
     val c = Kotoba.colors
     val settings by app.model.settings.collectAsState()
@@ -86,9 +93,11 @@ fun LevelsScreen(grammar: Boolean) {
             when {
                 list == null && progress.error != null -> ErrorView(progress.error!!, { progress.reload() })
                 list == null -> LoadingView()
-                else -> LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(Space.lg), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                    item { Body(Zh.Lib.levelsIntro, color = c.textSecondary) }
-                    items(list, key = { it.level.name }) { p -> LevelCard(p, settings.myLevel == p.level, grammar) }
+                else -> PullToRefreshBox(progress.refreshing, { progress.refresh() }, Modifier.fillMaxSize()) {
+                    LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(Space.lg), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                        item { Body(Zh.Lib.levelsIntro, color = c.textSecondary) }
+                        items(list, key = { it.level.name }) { p -> LevelCard(p, settings.myLevel == p.level) }
+                    }
                 }
             }
         }
@@ -109,10 +118,11 @@ private fun ProgressBar(known: Int, inLibrary: Int, total: Int, height: Int) {
 }
 
 @Composable
-private fun LevelCard(p: LevelProgress, mine: Boolean, grammarFirst: Boolean) {
+private fun LevelCard(p: LevelProgress, mine: Boolean) {
     val app = LocalApp.current
     val c = Kotoba.colors
-    SurfaceCard(onClick = { app.nav.navigate("levels/${p.level.name}?grammar=$grammarFirst") }) {
+    // Expo: the card opens the level in the saved mode ("levels.mode"); only "语法 ›" forces grammar.
+    SurfaceCard(Modifier.semantics { contentDescription = "${p.level.name} ${Zh.Lib.browseLevel}" }, onClick = { app.nav.navigate("levels/${p.level.name}") }) {
         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             LevelBadge(p.level, large = true)
             if (mine) Caption(Zh.Lib.myLevelMark, color = c.primary)
@@ -125,7 +135,7 @@ private fun LevelCard(p: LevelProgress, mine: Boolean, grammarFirst: Boolean) {
             ProgressBar(p.grammarKnown, p.grammarInLibrary, p.grammarTotal, 5)
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Caption("${Zh.Grammar.libGrammar}：${Zh.Grammar.levelsProgress(p.grammarInLibrary, p.grammarKnown, p.grammarTotal)}", Modifier.weight(1f), color = c.textSecondary)
-                Caption("${Zh.Grammar.libGrammar} ›", Modifier.clickable { app.nav.navigate("levels/${p.level.name}?grammar=true") }.padding(4.dp), color = c.primary)
+                Caption("${Zh.Grammar.libGrammar} ›", Modifier.clickable { app.nav.navigate("levels/${p.level.name}?mode=grammar") }.padding(4.dp), color = c.primary)
             }
         }
     }
@@ -133,9 +143,14 @@ private fun LevelCard(p: LevelProgress, mine: Boolean, grammarFirst: Boolean) {
 
 /** One JLPT level: its words or its grammar points (「单词 | 语法」). */
 @Composable
-fun LevelWordsScreen(level: JlptLevel?, grammarStart: Boolean) {
+fun LevelWordsScreen(level: JlptLevel?, modeParam: String?) {
     val c = Kotoba.colors
-    var grammar by rememberSaveable { mutableStateOf(grammarStart) }
+    // Expo: the route's mode wins, else the saved "levels.mode" pref; the switcher sets both.
+    val (savedMode, setSavedMode) = rememberPref("levels.mode", { raw -> if (jsonString(raw) == "grammar") "grammar" else "words" }, { JSONObject.quote(it) })
+    var override by rememberSaveable { mutableStateOf(modeParam?.takeIf { it == "grammar" || it == "words" }) }
+    val mode = override ?: savedMode
+    if (mode == null) return
+    val grammar = mode == "grammar"
     Scaffold(
         containerColor = c.background,
         topBar = { BackTopBar(if (level == null) Zh.Screens.levels else if (grammar) "${level.name} ${Zh.Grammar.grammar}" else Zh.Screens.levelWords(level.name)) },
@@ -146,7 +161,11 @@ fun LevelWordsScreen(level: JlptLevel?, grammarStart: Boolean) {
                 return@Box
             }
             val switcher: @Composable () -> Unit = {
-                Segmented(listOf(false to Zh.Grammar.libWords, true to Zh.Grammar.libGrammar), grammar, { grammar = it }, Modifier.fillMaxWidth())
+                Segmented(listOf(false to Zh.Grammar.libWords, true to Zh.Grammar.libGrammar), grammar, {
+                    val m = if (it) "grammar" else "words"
+                    setSavedMode(m)
+                    override = m
+                }, Modifier.fillMaxWidth())
             }
             if (grammar) GrammarLevelList(level, switcher) else LevelWordList(level, switcher)
         }
@@ -302,13 +321,15 @@ private fun GrammarLevelList(level: JlptLevel, switcher: @Composable () -> Unit)
                 when {
                     !list.loaded && list.error == null -> Box(Modifier.fillMaxWidth().padding(Space.xxl), Alignment.Center) { CircularProgressIndicator() }
                     list.error != null -> ErrorView(list.error!!, { scope.launch { list.load(true, fetch) } })
-                    else -> EmptyState(Zh.Grammar.noMatch, icon = Icons.Outlined.CheckCircle)
+                    else -> EmptyState(if (unlearned) Zh.Lib.levelEmptyUnlearned else Zh.Lib.levelEmpty, icon = Icons.Outlined.CheckCircle)
                 }
             }
-        } else if (list.loading) {
+        }
+        // Expo footer: spinner while a next page loads, else the attribution (also on an empty list).
+        if (list.loading && list.items.isNotEmpty()) {
             item { Box(Modifier.fillMaxWidth().padding(Space.lg), Alignment.Center) { CircularProgressIndicator(Modifier.size(24.dp)) } }
-        } else {
-            item { Caption(Zh.Grammar.attribution, Modifier.fillMaxWidth().padding(vertical = Space.lg)) }
+        } else if (list.loaded) {
+            item { Caption(Zh.Grammar.attribution, Modifier.fillMaxWidth().padding(vertical = Space.lg), align = TextAlign.Center) }
         }
     }
     ConfirmHost(confirm) { confirm = null }

@@ -43,6 +43,7 @@ import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.saveable.rememberSaveableStateHolder
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -131,12 +132,10 @@ private fun MainNav(model: AppModel, audio: AudioPlayer) {
                 composable("source/{id}", listOf(navArgument("id") { type = NavType.LongType })) { SourceScreen(it.arguments!!.getLong("id")) }
                 composable("word/{id}", listOf(navArgument("id") { type = NavType.LongType })) { WordScreen(it.arguments!!.getLong("id")) }
                 composable("grammar/{id}", listOf(navArgument("id") { type = NavType.LongType })) { GrammarScreen(it.arguments!!.getLong("id")) }
-                composable("levels?grammar={grammar}", listOf(navArgument("grammar") { type = NavType.BoolType; defaultValue = false })) {
-                    LevelsScreen(it.arguments?.getBoolean("grammar") ?: false)
-                }
-                composable("levels/{level}?grammar={grammar}", listOf(navArgument("level") { type = NavType.StringType }, navArgument("grammar") { type = NavType.BoolType; defaultValue = false })) {
+                composable("levels") { LevelsScreen() }
+                composable("levels/{level}?mode={mode}", listOf(navArgument("level") { type = NavType.StringType }, navArgument("mode") { type = NavType.StringType; nullable = true; defaultValue = null })) {
                     val level = runCatching { JlptLevel.valueOf(it.arguments!!.getString("level")!!) }.getOrNull()
-                    LevelWordsScreen(level, it.arguments?.getBoolean("grammar") ?: false)
+                    LevelWordsScreen(level, it.arguments?.getString("mode"))
                 }
                 composable("review/session") { ReviewSessionScreen() }
                 composable("stats") { StatsScreen() }
@@ -157,8 +156,10 @@ private fun Tabs() {
     val c = Kotoba.colors
     var tab by rememberSaveable { mutableIntStateOf(0) }
     val reviewTick by app.model.reviewTick.collectAsState()
+    val settings by app.model.settings.collectAsState()
     var todo by remember { mutableIntStateOf(0) }
-    LaunchedEffect(reviewTick) {
+    // Expo useLocalReviewCounts keys on the daily new limits too: a change in settings updates the badge at once.
+    LaunchedEffect(reviewTick, settings.dailyNewLimit, settings.dailyNewGrammarLimit) {
         while (true) {
             todo = try {
                 app.core.reviewOverview(CardFilter(null, null, null, null, null, null, null)).allCounts.let { it.dueCount + it.newCount }
@@ -197,12 +198,16 @@ private fun Tabs() {
             }
         },
     ) { padding ->
+        // Each tab keeps its saveable state (search text, scroll position…) while another is shown.
+        val tabStates = rememberSaveableStateHolder()
         Box(Modifier.padding(padding).fillMaxSize()) {
-            when (tab) {
-                0 -> ReadingTab()
-                1 -> LibraryTab()
-                2 -> ReviewTab()
-                else -> MeTab()
+            tabStates.SaveableStateProvider(tab) {
+                when (tab) {
+                    0 -> ReadingTab()
+                    1 -> LibraryTab()
+                    2 -> ReviewTab()
+                    else -> MeTab()
+                }
             }
         }
     }

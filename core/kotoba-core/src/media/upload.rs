@@ -73,6 +73,30 @@ pub fn rotate_for_upload(bytes: &[u8], degrees: i32) -> Result<PreparedImage, Co
     rotate_with_max_side(bytes, degrees, OCR_MAX_SIDE)
 }
 
+/// Re-encodes the part of an image inside the rectangle (`x`, `y`, `width`, `height`), in pixels
+/// of the image as displayed (EXIF orientation applied), with the same downscale / JPEG rules as
+/// [`prepare_for_upload`]. This is the crop step after picking or taking a photo (the Expo app's
+/// `allowsEditing` crop editor). The rectangle is clamped to the image; an empty one is rejected.
+pub fn crop_for_upload(bytes: &[u8], x: u32, y: u32, width: u32, height: u32) -> Result<PreparedImage, CoreError> {
+    let img = decode_oriented(bytes)?;
+    let (iw, ih) = (img.width(), img.height());
+    let x = x.min(iw);
+    let y = y.min(ih);
+    let w = width.min(iw - x);
+    let h = height.min(ih - y);
+    if w == 0 || h == 0 {
+        return Err(CoreError::InvalidInput { reason: format!("empty crop {width}x{height} at {x},{y} of {iw}x{ih}") });
+    }
+    reencode(img.crop_imm(x, y, w, h), 0, OCR_MAX_SIDE)
+}
+
+/// [`crop_for_upload`] on tokio's blocking thread pool.
+pub async fn crop_for_upload_async(bytes: Vec<u8>, x: u32, y: u32, width: u32, height: u32) -> Result<PreparedImage, CoreError> {
+    tokio::task::spawn_blocking(move || crop_for_upload(&bytes, x, y, width, height))
+        .await
+        .map_err(|e| CoreError::Internal { reason: format!("image task failed: {e}") })?
+}
+
 /// [`prepare_for_upload`] on tokio's blocking thread pool.
 pub async fn prepare_for_upload_async(bytes: Vec<u8>, file_name: Option<String>) -> Result<PreparedImage, CoreError> {
     tokio::task::spawn_blocking(move || prepare_for_upload(&bytes, file_name.as_deref()))
@@ -227,6 +251,29 @@ mod tests {
         assert!(needs_reencode(100, 100, "image/webp", None));
         assert!(!needs_reencode(100, 100, "image/webp", Some(ANALYZE_IMAGE_MAX_BYTES as u64)));
         assert!(needs_reencode(100, 100, "image/webp", Some(ANALYZE_IMAGE_MAX_BYTES as u64 + 1)));
+    }
+
+    #[test]
+    fn crop_keeps_the_rectangle() {
+        // Left half black, right half white: cropping the right half gives a white JPEG.
+        let mut img = RgbaImage::from_pixel(100, 50, Rgba([0, 0, 0, 255]));
+        for x in 50..100 {
+            for y in 0..50 {
+                img.put_pixel(x, y, Rgba([255, 255, 255, 255]));
+            }
+        }
+        let mut bytes = Vec::new();
+        DynamicImage::ImageRgba8(img).write_to(&mut Cursor::new(&mut bytes), ImageFormat::Png).expect("png");
+        let p = crop_for_upload(&bytes, 60, 10, 30, 20).expect("crop");
+        assert_eq!((p.width, p.height), (30, 20));
+        assert_eq!(p.mime_type, "image/jpeg");
+        assert_eq!(p.file_name, "photo.jpg");
+        let out = image::load_from_memory(&p.bytes).expect("decode").into_rgb8();
+        assert!(out.get_pixel(15, 10).0.iter().all(|&c| c > 240), "white part kept");
+        // Clamped to the image; empty is rejected.
+        let p = crop_for_upload(&bytes, 80, 40, 500, 500).expect("clamped");
+        assert_eq!((p.width, p.height), (20, 10));
+        assert!(matches!(crop_for_upload(&bytes, 100, 0, 10, 10), Err(CoreError::InvalidInput { .. })));
     }
 
     #[test]

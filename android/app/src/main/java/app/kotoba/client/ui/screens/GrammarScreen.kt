@@ -50,6 +50,8 @@ import app.kotoba.client.ui.components.LocalApp
 import app.kotoba.client.ui.components.SectionHeader
 import app.kotoba.client.ui.components.SurfaceCard
 import app.kotoba.client.ui.components.formatRelativeTime
+import app.kotoba.client.ui.components.PollWhile
+import app.kotoba.client.ui.components.StatusChip
 import app.kotoba.client.ui.components.rememberAsync
 import app.kotoba.client.ui.errorMessage
 import app.kotoba.client.ui.theme.Kotoba
@@ -70,13 +72,9 @@ fun GrammarScreen(id: Long) {
     val c = Kotoba.colors
     val scope = rememberCoroutineScope()
     val detail = rememberAsync(id) { app.core.grammarDetail(id) }
-    LaunchedEffect(detail.data) {
-        val d = detail.data ?: return@LaunchedEffect
-        if (d.point.zhPending || d.examples.any { it.translationPending }) {
-            delay(15_000)
-            detail.reload()
-        }
-    }
+    // Expo refetchInterval 15 s while the Chinese text or a sentence translation is pending.
+    val pending = detail.data?.let { d -> d.point.zhPending || d.examples.any { it.translationPending } } == true
+    PollWhile(pending, 15_000) { detail.reload() }
     var busy by remember { mutableStateOf<String?>(null) }
     var confirm by remember { mutableStateOf<ConfirmRequest?>(null) }
     val d = detail.data
@@ -113,7 +111,7 @@ fun GrammarScreen(id: Long) {
                 if (mine != null) {
                     FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp), itemVerticalAlignment = Alignment.CenterVertically) {
                         listOf(WordStatus.LEARNING, WordStatus.KNOWN, WordStatus.IGNORED).forEach { s ->
-                            KChip(Zh.status(s), mine.status == s, { if (s != mine.status) run(s.name) { app.core.updateUserGrammar(mine.id, UserGrammarPatch(status = s)) } }, color = c.status(s))
+                            StatusChip(s, selected = mine.status == s, md = true, onClick = { if (s != mine.status) run(s.name) { app.core.updateUserGrammar(mine.id, UserGrammarPatch(status = s)) } })
                         }
                         if (busy != null && busy != "remove" && busy != "note") CircularProgressIndicator(Modifier.size(20.dp), strokeWidth = 2.dp)
                     }

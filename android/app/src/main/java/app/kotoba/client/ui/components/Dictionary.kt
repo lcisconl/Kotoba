@@ -16,6 +16,7 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.VolumeUp
+import androidx.compose.material.icons.filled.Stop
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
@@ -28,6 +29,12 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.stateDescription
+import androidx.compose.ui.text.style.TextOverflow
+import app.kotoba.client.AudioPlayer
 import androidx.compose.ui.text.SpanStyle
 import androidx.compose.ui.text.buildAnnotatedString
 import androidx.compose.ui.text.font.FontWeight
@@ -43,27 +50,51 @@ import app.kotoba.core.DictEntry
 import app.kotoba.core.DictSense
 import app.kotoba.core.LookupResult
 
-/** Play button for VOICEVOX audio (system TTS fallback), with the voice credit under it. */
+/**
+ * Speaker button (Expo `AudioButton`): spinner while downloading, stop icon while playing (tap
+ * stops), and the VOICEVOX credit of the selected voice to its right ("系统语音（离线）" while
+ * the system voice speaks).
+ */
 @Composable
 fun AudioButton(target: AudioTarget, modifier: Modifier = Modifier, size: Dp = 24.dp, showCredit: Boolean = true) {
     val app = LocalApp.current
     val c = Kotoba.colors
-    val playing by app.audio.playing.collectAsState()
-    val credit by app.audio.credit.collectAsState()
+    val playingKey by app.audio.playing.collectAsState()
+    val loadingKey by app.audio.loading.collectAsState()
+    val lastSource by app.audio.lastSource.collectAsState()
     val key = app.audio.key(target)
-    val busy = playing == key
-    var played by remember(key) { mutableStateOf(false) }
-    Column(modifier, horizontalAlignment = Alignment.CenterHorizontally) {
+    val playing = playingKey == key
+    val loading = loadingKey == key
+    val credit = if (showCredit) {
+        if (playing && lastSource == AudioPlayer.Source.SPEECH) Zh.Audio.fallback else rememberVoiceCredit()
+    } else null
+    Row(modifier, verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
         Box(
             Modifier.size(size + 20.dp).clip(CircleShape).background(c.primaryMuted)
-                .clickable { played = true; app.audio.play(target) { app.toast(it) } },
+                .clickable(role = Role.Button) { if (playing) app.audio.stop() else app.audio.play(target) { app.toast(it) } }
+                .semantics {
+                    contentDescription = if (playing) Zh.Audio.stop else Zh.Audio.play
+                    if (loading) stateDescription = Zh.Audio.loading
+                },
             Alignment.Center,
         ) {
-            if (busy) CircularProgressIndicator(Modifier.size(size - 4.dp), color = c.primary, strokeWidth = 2.dp)
-            else Icon(Icons.AutoMirrored.Filled.VolumeUp, Zh.Common.unknown.let { "播放发音" }, tint = c.primary, modifier = Modifier.size(size))
+            if (loading) CircularProgressIndicator(Modifier.size(size - 4.dp), color = c.primary, strokeWidth = 2.dp)
+            else Icon(if (playing) Icons.Filled.Stop else Icons.AutoMirrored.Filled.VolumeUp, null, tint = c.primary, modifier = Modifier.size(size))
         }
-        if (showCredit && played && credit != null) Caption(credit!!, Modifier.padding(top = 2.dp), align = TextAlign.Center)
+        if (credit != null) Text(credit, color = c.textMuted, fontSize = 11.sp, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f, fill = false))
     }
+}
+
+/** "VOICEVOX:<speaker>" of the user's selected voice, `null` until the voices are known (Expo `useVoiceCredit`). */
+@Composable
+fun rememberVoiceCredit(): String? {
+    val app = LocalApp.current
+    val settings by app.model.settings.collectAsState()
+    val voiceId = settings.voiceId
+    val credit = rememberAsync(voiceId) {
+        app.core.listVoices().firstOrNull { it.id == voiceId }?.let { Zh.Audio.credit(it.speaker) }
+    }
+    return credit.data
 }
 
 @Composable

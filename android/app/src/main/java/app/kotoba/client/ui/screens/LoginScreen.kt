@@ -110,7 +110,7 @@ fun LoginScreen(model: AppModel) {
                 Heading("Kotoba", size = 30)
                 Body(Zh.Auth.subtitle, color = c.textSecondary)
             }
-            Segmented(listOf(false to Zh.Auth.login, true to Zh.Auth.register), register, { register = it; error = null }, Modifier.fillMaxWidth())
+            Segmented(listOf(false to Zh.Auth.login, true to Zh.Auth.register), register, { register = it }, Modifier.fillMaxWidth())
             KTextField(
                 serverUrl, { serverUrl = it; health = null },
                 label = Zh.Auth.serverUrl, placeholder = Zh.Auth.serverUrlPlaceholder, hint = Zh.Auth.serverUrlHint,
@@ -152,7 +152,7 @@ fun LoginScreen(model: AppModel) {
                 password = !showPassword, imeAction = if (register) ImeAction.Next else ImeAction.Go, onSubmit = { if (!register) submit() },
                 trailing = {
                     IconButton({ showPassword = !showPassword }) {
-                        Icon(if (showPassword) Icons.Outlined.VisibilityOff else Icons.Outlined.Visibility, "显示密码")
+                        Icon(if (showPassword) Icons.Outlined.VisibilityOff else Icons.Outlined.Visibility, if (showPassword) "隐藏密码" else "显示密码")
                     }
                 },
             )
@@ -161,6 +161,7 @@ fun LoginScreen(model: AppModel) {
             }
             error?.let { Body(it, color = c.danger) }
             KButton(if (register) Zh.Auth.register else Zh.Auth.login, { submit() }, size = ButtonSize.Lg, fullWidth = true, loading = busy, enabled = canSubmit)
+            KButton(if (register) Zh.Auth.toLogin else Zh.Auth.toRegister, { register = !register }, variant = ButtonVariant.Ghost, fullWidth = true)
         }
     }
 }

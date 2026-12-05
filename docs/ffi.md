@@ -116,6 +116,7 @@ Single-shot methods return the current state; the UI calls them again while a fl
 | `analyzeUrl(url) -> Analysis` | |
 | `prepareImage(bytes, fileName) -> PreparedImage` | EXIF orientation, ≤ 3000 px, JPEG 0.9 when re-encoded |
 | `rotateImage(bytes, degrees) -> PreparedImage` | preview rotate button |
+| `cropImage(bytes, x, y, width, height) -> PreparedImage` | crop step after picking / taking a photo (rectangle in displayed pixels, clamped; JPEG q 0.9) |
 | `analyzeImage(image, mode, title) -> AnalyzeImageAccepted` | `{jobId, sourceId}` |
 | `getJob(id) -> ServerJob`, `waitJob(id) -> ServerJob` | progress / wait until done or failed |
 
@@ -216,7 +217,7 @@ device's review history).
 | `listSessions() -> [DeviceSession]`, `revokeSession(id)` | |
 | `listVoices() -> [TtsVoice]` | voice picker, about page (cached per server for 24 h; offline, the last list of that server) |
 | `exportFile(ExportKind) -> ExportFile` | file in `<dataDir>/cache/exports` for the share sheet (`mimeType`, `uti`) |
-| `cacheUsage() -> CacheUsage`, `clearCache()` | audio + images + exports |
+| `cacheUsage() -> CacheUsage`, `clearCache()`, `clearAudioCache()` | audio + images + exports; `clearAudioCache` only the audio (settings "清除音频缓存") |
 | `health() -> Health` | server status on the about screen |
 | `getPref(key)`, `setPref(key, value)` | per-device UI prefs (e.g. `review.autoplay`, `library.pos`) |
 

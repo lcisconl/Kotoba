@@ -95,6 +95,12 @@ impl KotobaCore {
         crate::media::upload::rotate_for_upload_async(bytes, degrees).await
     }
 
+    /// Crops a picked image to a rectangle in displayed pixels (the crop step after picking or
+    /// taking a photo, Expo `allowsEditing`); re-encoded as JPEG like [`KotobaCore::rotate_image`].
+    pub async fn crop_image(&self, bytes: Vec<u8>, x: u32, y: u32, width: u32, height: u32) -> Result<PreparedImage, CoreError> {
+        crate::media::upload::crop_for_upload_async(bytes, x, y, width, height).await
+    }
+
     /// Uploads a prepared image for OCR; follow the returned job with [`KotobaCore::get_job`] /
     /// [`KotobaCore::wait_job`], then open `source_id`.
     pub async fn analyze_image(

@@ -254,6 +254,31 @@ async fn cached_audio_never_waits_for_the_voice_list() {
 }
 
 #[tokio::test]
+async fn clear_audio_cache_keeps_images() {
+    let env = signed_in_and_synced().await;
+    Mock::given(method("GET"))
+        .and(path("/api/tts/word/7"))
+        .respond_with(ResponseTemplate::new(200).set_body_bytes(vec![1u8; 64]))
+        .mount(&env.server)
+        .await;
+    Mock::given(method("GET"))
+        .and(path("/api/sources/12/image"))
+        .respond_with(ResponseTemplate::new(200).insert_header("content-type", "image/png").set_body_bytes(b"picture".to_vec()))
+        .mount(&env.server)
+        .await;
+    let target = crate::media::AudioTarget::Word { word_id: 7, text: "猫".into(), reading: Some("ねこ".into()) };
+    env.core.audio_file(target).await.unwrap();
+    env.core.source_image(12).await.unwrap();
+    let before = env.core.cache_usage();
+    assert_eq!(before.audio_bytes, 64);
+    assert_eq!(before.image_bytes, 7);
+    env.core.clear_audio_cache().unwrap();
+    let after = env.core.cache_usage();
+    assert_eq!(after.audio_bytes, 0);
+    assert_eq!(after.image_bytes, 7, "images are kept");
+}
+
+#[tokio::test]
 async fn voices_are_cached_per_server_and_used_for_credits() {
     let env = signed_in_and_synced().await;
     Mock::given(method("GET"))

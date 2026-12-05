@@ -107,9 +107,12 @@ fun ReviewTab() {
             SurfaceCard {
                 Text(Zh.ReviewHome.todo + if (nFilters > 0) "（${Zh.ReviewHome.filtered}）" else "", color = c.textSecondary, fontSize = 14.sp, fontWeight = FontWeight.SemiBold)
                 val o = overview.data
+                // Expo: the counts spin only while pending; a failed load shows 0 / 0 and the done state.
+                val failed = o == null && overview.error != null
+                val pending = o == null && !failed
                 Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                    Count(Zh.ReviewHome.dueLabel, o?.counts?.dueCount ?: 0, c.primary, o == null, Modifier.weight(1f))
-                    Count(Zh.ReviewHome.newLabel, o?.counts?.newCount ?: 0, c.warning, o == null, Modifier.weight(1f))
+                    Count(Zh.ReviewHome.dueLabel, o?.counts?.dueCount ?: 0, c.primary, pending, Modifier.weight(1f))
+                    Count(Zh.ReviewHome.newLabel, o?.counts?.newCount ?: 0, c.warning, pending, Modifier.weight(1f))
                 }
                 Caption(
                     listOfNotNull(
@@ -121,9 +124,9 @@ fun ReviewTab() {
                 when {
                     total > 0 -> KButton(Zh.ReviewHome.start, { app.nav.navigate("review/session") }, icon = Icons.Filled.PlayArrow, size = ButtonSize.Lg, fullWidth = true)
                     o != null && !o.hasCards -> Done(Zh.ReviewHome.noCards, Zh.ReviewHome.noCardsHint)
-                    o != null -> Column(Modifier.fillMaxWidth().padding(vertical = 8.dp), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                    o != null || failed -> Column(Modifier.fillMaxWidth().padding(vertical = 8.dp), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(6.dp)) {
                         Body(if (nFilters > 0) Zh.ReviewHome.allDoneFiltered else Zh.ReviewHome.allDone, weight = FontWeight.SemiBold)
-                        if (nFilters > 0 && o.allCounts.dueCount + o.allCounts.newCount > 0) {
+                        if (nFilters > 0 && o != null && o.allCounts.dueCount + o.allCounts.newCount > 0) {
                             KButton(Zh.ReviewHome.clearFilters, { setFilter(EMPTY_FILTER) }, variant = ButtonVariant.Secondary, size = ButtonSize.Sm)
                         } else {
                             Body(Zh.ReviewHome.nothingDueHint, color = c.textSecondary)
@@ -234,12 +237,12 @@ private fun FilterPanel(f: CardFilter, onChange: (CardFilter) -> Unit) {
         FilterLabel(Zh.ReviewHome.level)
         FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
             KChip(Zh.Common.all, f.level == null, { onChange(f.copy(level = null)) })
-            JlptLevel.entries.forEach { l -> KChip(Zh.levelLabel(l), f.level == l, { onChange(f.copy(level = l)) }, color = c.level(l)) }
+            JlptLevel.entries.forEach { l -> KChip(Zh.levelLabel(l), f.level == l, { onChange(f.copy(level = l)) }) }
         }
         FilterLabel(Zh.ReviewHome.tag)
         FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
             KChip(Zh.Common.all, f.tag == null, { onChange(f.copy(tag = null)) })
-            tags.data?.forEach { t -> KChip("#${t.tag} ${t.count}", f.tag == t.tag, { onChange(f.copy(tag = t.tag)) }) }
+            tags.data?.forEach { t -> KChip("#${t.tag}", f.tag == t.tag, { onChange(f.copy(tag = t.tag)) }, count = t.count.toInt()) }
             if (tags.data?.isEmpty() == true) Caption(Zh.Lib.noTags)
         }
         FilterLabel(Zh.ReviewHome.source)

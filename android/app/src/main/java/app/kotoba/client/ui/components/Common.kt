@@ -41,11 +41,16 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.foundation.selection.selectable
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.text.font.FontWeight
@@ -54,6 +59,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.navigation.NavHostController
+import kotlinx.coroutines.delay
 import app.kotoba.client.AppModel
 import app.kotoba.client.AudioPlayer
 import app.kotoba.client.ui.Zh
@@ -80,6 +86,28 @@ class AppHandles(
     val toast: (String) -> Unit,
 ) {
     val core: KotobaCore get() = model.core
+    /** Screen data kept across navigation (Expo react-query cache): lists, opened readers, prefs. */
+    val cache = UiCache()
+}
+
+/**
+ * Small LRU of UI state that must outlive a screen's composition (a NavHost destination is
+ * disposed when another screen is pushed). Main thread only.
+ */
+class UiCache(private val capacity: Int = 32) {
+    private val map = object : LinkedHashMap<String, Any>(16, 0.75f, true) {
+        override fun removeEldestEntry(eldest: MutableMap.MutableEntry<String, Any>?): Boolean = size > capacity
+    }
+
+    @Suppress("UNCHECKED_CAST")
+    fun <T : Any> get(key: String): T? = map[key] as T?
+    fun put(key: String, value: Any) {
+        map[key] = value
+    }
+    fun remove(key: String) {
+        map.remove(key)
+    }
+    fun <T : Any> getOrPut(key: String, create: () -> T): T = get(key) ?: create().also { put(key, it) }
 }
 
 val LocalApp = staticCompositionLocalOf<AppHandles> { error("no AppHandles") }
@@ -95,11 +123,19 @@ class AsyncState<T> internal constructor(
     private val errorState: MutableState<Throwable?>,
     private val loadingState: MutableState<Boolean>,
     private val reloadKey: MutableState<Int>,
+    private val pulled: MutableState<Boolean>,
 ) {
     val data: T? get() = dataState.value
     val error: Throwable? get() = errorState.value
     val loading: Boolean get() = loadingState.value
+    /** A user-started [refresh] is running (pull-to-refresh indicator; polls do not show it). */
+    val refreshing: Boolean get() = pulled.value && loadingState.value
     fun reload() {
+        reloadKey.value++
+    }
+    /** Reload started by the user (pull to refresh). */
+    fun refresh() {
+        pulled.value = true
         reloadKey.value++
     }
     /** Replace the data locally (optimistic edits). */
@@ -118,7 +154,8 @@ fun <T> rememberAsync(vararg keys: Any?, block: suspend () -> T): AsyncState<T> 
     val error = remember { mutableStateOf<Throwable?>(null) }
     val loading = remember { mutableStateOf(true) }
     val reload = remember { mutableIntStateOf(0) }
-    val state = remember { AsyncState(data, error, loading, reload) }
+    val pulled = remember { mutableStateOf(false) }
+    val state = remember { AsyncState(data, error, loading, reload, pulled) }
     LaunchedEffect(*keys, reload.intValue) {
         loading.value = true
         try {
@@ -128,11 +165,28 @@ fun <T> rememberAsync(vararg keys: Any?, block: suspend () -> T): AsyncState<T> 
             throw e
         } catch (e: Exception) {
             error.value = e
-        } finally {
-            loading.value = false
         }
+        // Not on cancellation: a newer load (key change, reload) has taken over.
+        loading.value = false
+        pulled.value = false
     }
     return state
+}
+
+/**
+ * Calls [onPoll] every [intervalMs] for as long as [active] stays true (react-query
+ * `refetchInterval` while a server flag is pending). Each poll re-reads the latest [active].
+ */
+@Composable
+fun PollWhile(active: Boolean, intervalMs: Long, onPoll: () -> Unit) {
+    val stillActive by rememberUpdatedState(active)
+    val poll by rememberUpdatedState(onPoll)
+    LaunchedEffect(active) {
+        while (stillActive) {
+            delay(intervalMs)
+            if (stillActive) poll()
+        }
+    }
 }
 
 // =============================================================================================
@@ -145,18 +199,21 @@ private val dateTimeFmt = DateTimeFormatter.ofPattern("yyyy-MM-dd HH:mm")
 fun formatDate(ms: Long): String = dateFmt.format(Instant.ofEpochMilli(ms).atZone(ZoneId.systemDefault()))
 fun formatDateTime(ms: Long): String = dateTimeFmt.format(Instant.ofEpochMilli(ms).atZone(ZoneId.systemDefault()))
 
-/** "刚刚", "5 分钟前", "3 小时前", "昨天", "4 天前", else the date (Expo `formatRelativeTime`). */
+/**
+ * "刚刚" / "5 分钟前" / "3 小时前" (today) / "昨天" / "4 天前" (calendar days) / "2026-11-02"
+ * (Expo `formatRelativeTime`, src/utils/time.ts). Future times read as "刚刚".
+ */
 fun formatRelativeTime(ms: Long, now: Long = System.currentTimeMillis()): String {
     val diff = now - ms
-    if (diff < 0) return formatDateTime(ms)
-    val min = diff / 60_000
-    val hours = diff / 3_600_000
-    val days = diff / 86_400_000
+    if (diff < 60_000) return Zh.Common.justNow
+    if (diff < 3_600_000) return Zh.Common.minutesAgo(diff / 60_000)
+    val zone = ZoneId.systemDefault()
+    val today = Instant.ofEpochMilli(now).atZone(zone).toLocalDate()
+    val day = Instant.ofEpochMilli(ms).atZone(zone).toLocalDate()
+    if (!day.isBefore(today)) return Zh.Common.hoursAgo(diff / 3_600_000)
+    val days = java.time.temporal.ChronoUnit.DAYS.between(day, today)
     return when {
-        min < 1 -> Zh.Common.justNow
-        min < 60 -> Zh.Common.minutesAgo(min)
-        hours < 24 -> Zh.Common.hoursAgo(hours)
-        days < 2 -> Zh.Common.yesterday
+        days == 1L -> Zh.Common.yesterday
         days < 30 -> Zh.Common.daysAgo(days)
         else -> formatDate(ms)
     }
@@ -344,6 +401,7 @@ fun LevelBadge(level: JlptLevel?, modifier: Modifier = Modifier, estimated: Bool
     val shape = RoundedCornerShape(6.dp)
     Box(
         modifier
+            .semantics(mergeDescendants = true) { contentDescription = "等级 $label" }
             .clip(shape)
             .then(if (estimated) Modifier.dashedBorder(color, 6.dp) else Modifier.background(color).border(1.dp, color, shape))
             .padding(horizontal = if (large) 8.dp else 5.dp, vertical = if (large) 3.dp else 1.dp)
@@ -354,33 +412,63 @@ fun LevelBadge(level: JlptLevel?, modifier: Modifier = Modifier, estimated: Bool
     }
 }
 
-/** Word / grammar status pill. */
+/**
+ * Word / grammar status pill (Expo `StatusChip`): coloured border and dot, filled with the status
+ * colour when [selected]. Pressable (a status picker) when [onClick] is given; [md] = picker size.
+ */
 @Composable
-fun StatusChip(status: WordStatus, modifier: Modifier = Modifier) {
-    val color = Kotoba.colors.status(status)
-    Box(
-        modifier
-            .clip(RoundedCornerShape(50))
-            .background(color.copy(alpha = 0.14f))
-            .padding(horizontal = 8.dp, vertical = 2.dp),
-    ) {
-        Text(Zh.status(status), color = color, fontSize = 12.sp, fontWeight = FontWeight.SemiBold)
+fun StatusChip(status: WordStatus, modifier: Modifier = Modifier, selected: Boolean = false, onClick: (() -> Unit)? = null, md: Boolean = false) {
+    val c = Kotoba.colors
+    val color = c.status(status)
+    val fg = if (selected) c.surface else color
+    val pill: @Composable (Modifier) -> Unit = { m ->
+        Row(
+            m.clip(RoundedCornerShape(50))
+                .background(if (selected) color else Color.Transparent)
+                .border(1.dp, color, RoundedCornerShape(50))
+                .padding(horizontal = if (md) 12.dp else 8.dp, vertical = if (md) 6.dp else 2.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(5.dp),
+        ) {
+            Box(Modifier.size(6.dp).clip(RoundedCornerShape(3.dp)).background(if (selected) c.surface else color))
+            Text(Zh.status(status), color = fg, fontSize = if (md) 14.sp else 12.sp, lineHeight = if (md) 19.sp else 16.sp, fontWeight = FontWeight.SemiBold)
+        }
+    }
+    if (onClick == null) {
+        pill(modifier)
+    } else {
+        Box(
+            modifier
+                .defaultMinSize(minHeight = if (md) 44.dp else 0.dp)
+                .clip(RoundedCornerShape(50))
+                .selectable(selected, role = Role.Button, onClick = onClick),
+            contentAlignment = Alignment.Center,
+        ) { pill(Modifier) }
     }
 }
 
+/**
+ * Filter / toggle chip (Expo `Chip`): selected = solid accent with onPrimary (white for a custom
+ * [color]) text, unselected = surface with the text colour; optional small [count].
+ */
 @Composable
-fun KChip(label: String, selected: Boolean, onClick: () -> Unit, modifier: Modifier = Modifier, color: Color? = null) {
+fun KChip(label: String, selected: Boolean, onClick: () -> Unit, modifier: Modifier = Modifier, color: Color? = null, count: Int? = null) {
     val c = Kotoba.colors
     val accent = color ?: c.primary
-    Box(
+    val fg = if (selected) (if (color != null) Color.White else c.onPrimary) else c.text
+    Row(
         modifier
             .clip(RoundedCornerShape(50))
-            .background(if (selected) accent.copy(alpha = 0.15f) else c.surface)
+            .background(if (selected) accent else c.surface)
             .border(1.dp, if (selected) accent else c.border, RoundedCornerShape(50))
-            .clickable(onClick = onClick)
+            .selectable(selected, role = Role.Button, onClick = onClick)
+            .semantics(mergeDescendants = true) { contentDescription = if (count != null) "$label $count" else label }
             .padding(horizontal = 12.dp, vertical = 6.dp),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(4.dp),
     ) {
-        Text(label, color = if (selected) accent else c.textSecondary, fontSize = 14.sp, fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Normal)
+        Text(label, color = fg, fontSize = 14.sp, fontWeight = FontWeight.Medium, maxLines = 1)
+        if (count != null) Text(count.toString(), color = if (selected) fg else c.textMuted, fontSize = 12.sp)
     }
 }
 

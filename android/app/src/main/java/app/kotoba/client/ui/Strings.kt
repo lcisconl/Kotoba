@@ -48,6 +48,15 @@ object Zh {
         fun percent(ratio: Double) = "${(ratio * 100).roundToInt()}%"
     }
 
+    object Audio {
+        const val play = "播放"
+        const val stop = "停止"
+        const val loading = "加载音频…"
+        fun credit(speaker: String) = "VOICEVOX:$speaker"
+        const val fallback = "系统语音（离线）"
+        const val failed = "无法播放音频"
+    }
+
     object Tabs {
         const val reading = "阅读"
         const val library = "词库"
@@ -466,6 +475,7 @@ object Zh {
     }
 
     object Session {
+        fun rateHint(label: String, interval: String) = "$label，下次复习：${interval}后"
         const val loading = "正在准备卡片…"
         const val newCard = "新卡片"
         const val showAnswer = "显示答案"
@@ -600,6 +610,8 @@ object Zh {
     object Sessions {
         const val empty = "没有登录中的设备"
         fun createdAt(whenText: String) = "登录于 $whenText"
+        const val revokeOthers = "移除其他所有设备"
+        fun revokeOthersConfirm(n: Int) = "将移除其他 $n 台设备，它们需要重新登录。"
         const val revokeCurrentHint = "本设备可在「我的」页面退出登录"
         const val revoked = "已移除"
     }
@@ -688,7 +700,11 @@ object Zh {
             "not_found" to "内容不存在或已被删除",
             "validation" to "输入内容不符合要求",
             "ocr_failed" to "文字识别失败",
+            "network" to "网络连接失败，请检查服务器地址和网络",
             "server_url_missing" to "请先设置服务器地址",
+            "timeout" to "请求超时",
+            "server" to "服务器出错了",
+            "unknown" to "出现未知错误",
         )
         const val network = "网络连接失败，请检查服务器地址和网络"
         const val server = "服务器出错了"
@@ -698,25 +714,30 @@ object Zh {
     }
 }
 
-/** User-facing text of any error from the core (Expo `errorMessage`). */
+/**
+ * User-facing text of any error from the core, same rules as the Expo `errorMessage`
+ * (src/api/errors.ts): a validation error shows its detail; a known code shows only its text;
+ * otherwise the problem detail, then the title, else 未知错误.
+ */
 fun errorMessage(e: Throwable): String = when (e) {
-    is CoreException.Network -> Zh.Errors.network
-    is CoreException.Unauthorized -> Zh.Auth.sessionExpired
+    is CoreException.Network -> if (e.reason == "timeout") Zh.Errors.forCode("timeout")!! else Zh.Errors.network
+    // Expo: a failed refresh is ApiError("refresh_invalid").
+    is CoreException.Unauthorized -> Zh.Errors.forCode("refresh_invalid")!!
     is CoreException.Server -> {
-        val known = Zh.Errors.forCode(e.code)
+        val code = e.code ?: "unknown"
+        val detail = e.detail?.takeIf { it.isNotEmpty() }
+        val known = Zh.Errors.forCode(code)
         when {
-            known != null && e.detail.isNullOrBlank() -> known
-            known != null -> "$known：${e.detail}"
-            !e.detail.isNullOrBlank() && e.detail != e.title -> "${e.title}：${e.detail}"
-            e.title.isNotBlank() -> e.title
-            else -> Zh.Errors.server
+            code == "validation" && detail != null -> detail
+            known != null -> known
+            detail != null -> detail
+            e.title.isNotEmpty() -> e.title
+            else -> Zh.Errors.unknown
         }
     }
     is CoreException.InvalidInput ->
-        if (e.reason == "invalid_server_url") Zh.Auth.serverUrlInvalid else Zh.Errors.forCode(e.reason) ?: e.reason
-    is CoreException.Storage -> e.reason
-    is CoreException.Internal -> e.reason
-    else -> e.message ?: Zh.Errors.unknown
+        if (e.reason == "invalid_server_url") Zh.Auth.serverUrlInvalid else Zh.Errors.forCode(e.reason) ?: Zh.Errors.unknown
+    else -> Zh.Errors.unknown
 }
 
 fun isNetworkError(e: Throwable): Boolean = e is CoreException.Network

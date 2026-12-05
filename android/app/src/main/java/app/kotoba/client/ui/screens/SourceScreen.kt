@@ -36,6 +36,7 @@ import androidx.compose.material.icons.filled.School
 import androidx.compose.material.icons.filled.TextFields
 import androidx.compose.material.icons.outlined.AutoAwesome
 import androidx.compose.material.icons.outlined.Delete
+import androidx.compose.material.icons.outlined.Description
 import androidx.compose.material.icons.outlined.Remove
 import androidx.compose.material.icons.outlined.School
 import androidx.compose.material.icons.outlined.TextFields
@@ -52,9 +53,12 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.produceState
+import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.foundation.interaction.collectIsPressedAsState
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.saveable.listSaver
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
@@ -68,11 +72,13 @@ import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.SpanStyle
 import androidx.compose.ui.text.buildAnnotatedString
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextDecoration
 import androidx.compose.ui.text.withStyle
 import androidx.compose.ui.unit.dp
@@ -97,6 +103,7 @@ import app.kotoba.client.ui.components.KDivider
 import app.kotoba.client.ui.components.LevelBadge
 import app.kotoba.client.ui.components.LoadingView
 import app.kotoba.client.ui.components.LocalApp
+import app.kotoba.client.ui.components.PollWhile
 import app.kotoba.client.ui.components.Ruby
 import app.kotoba.client.ui.components.RubyWord
 import app.kotoba.client.ui.components.Segmented
@@ -146,14 +153,17 @@ fun SourceScreen(id: Long) {
     var furigana by rememberSaveable { mutableStateOf(settings.furiganaDefault) }
     var grammarOn by rememberSaveable { mutableStateOf(settings.grammarUnderline) }
     var imageTab by rememberSaveable { mutableStateOf(true) }
-    var split by remember { mutableStateOf(listOf<String>()) }
+    var split by rememberSaveable(stateSaver = listSaver<List<String>, String>({ it }, { it })) { mutableStateOf(listOf()) }
     var tokenPick by remember { mutableStateOf<TokenPick?>(null) }
     var grammarPick by remember { mutableStateOf<GrammarPick?>(null) }
     var panel by remember { mutableStateOf<UInt?>(null) }
     var confirm by remember { mutableStateOf<ConfirmRequest?>(null) }
     var version by remember { mutableStateOf(0) }
-    val reader = rememberAsync(id, version) { app.core.openSource(id) }
-    val r = reader.data
+    // A reader kept in the UI cache (opened before, or handed over by an import) shows at once and
+    // is refreshed in the background (Expo: cached query data + background refetch).
+    val cacheKey = "reader:$id"
+    val reader = rememberAsync(id, version) { app.core.openSource(id).also { app.cache.put(cacheKey, it) } }
+    val r = reader.data ?: app.cache.get<Reader>(cacheKey)
     val summary = remember(r) { r?.summary() }
     val isImage = summary?.isImage == true
     val textView = !isImage || !imageTab
@@ -192,7 +202,8 @@ fun SourceScreen(id: Long) {
             when {
                 r == null && reader.error != null -> ErrorView(reader.error!!, { reader.reload() })
                 r == null -> LoadingView()
-                summary?.isEmpty == true -> EmptyState("没有可显示的文本")
+                // An image source always shows its photo and tabs, even when OCR found no text.
+                !isImage && summary?.isEmpty == true -> EmptyState("没有可显示的文本", icon = Icons.Outlined.Description)
                 else -> Column(Modifier.fillMaxSize()) {
                     if (isImage) {
                         Segmented(listOf(true to "图片", false to "文本"), imageTab, { imageTab = it }, Modifier.fillMaxWidth().padding(horizontal = Space.lg, vertical = 10.dp))
@@ -333,19 +344,37 @@ private fun TokenChunk(
     }
     val shape = RoundedCornerShape(4.dp)
     var mod: Modifier = Modifier.padding(horizontal = 0.5.dp)
+    // Expo: a selected / pressed chunk replaces the look background with pressedBg (the dark-mode
+    // colours are translucent, so stacking them would darken the chunk).
+    val interaction = remember { MutableInteractionSource() }
+    val pressed by interaction.collectIsPressedAsState()
+    val highlight = selected || (pressed && t.tap != TokenTap.INERT)
     if (t.clickable) {
+        val bg = when {
+            highlight -> tok.pressedBg
+            t.look == TokenLook.NEW -> tok.newBg
+            t.look == TokenLook.NEW_FAINT -> tok.newFaintBg
+            t.look == TokenLook.LEARNING -> tok.learningBg
+            else -> null
+        }
+        if (bg != null) mod = mod.background(bg, shape)
         mod = when (t.look) {
-            TokenLook.NEW -> mod.background(tok.newBg, shape)
-            TokenLook.NEW_FAINT -> mod.background(tok.newFaintBg, shape).bottomLine(tok.newFaintUnderline, 1.dp)
-            TokenLook.LEARNING -> mod.background(tok.learningBg, shape).bottomLine(tok.learningUnderline, 2.dp)
-            TokenLook.PLAIN -> mod
+            TokenLook.NEW_FAINT -> mod.bottomLine(tok.newFaintUnderline, 1.dp)
+            TokenLook.LEARNING -> mod.bottomLine(tok.learningUnderline, 2.dp)
+            else -> mod
         }
         if (t.splitPart) mod = mod.rightHairline(c.border)
+    } else if (highlight) {
+        mod = mod.background(tok.pressedBg, shape)
     }
-    if (selected) mod = mod.background(tok.pressedBg, shape)
     mod = when (t.tap) {
-        TokenTap.WORD -> mod.combinedClickable(onLongClick = t.compoundKey?.let { k -> { onSplit(k) } }) { onToken(t) }
-        TokenTap.GRAMMAR -> mod.clickable { onGrammar(t) }
+        TokenTap.WORD -> mod.combinedClickable(
+            interactionSource = interaction, indication = null,
+            // The core's hint ("长按拆分复合词") as the long-press action label.
+            onLongClickLabel = if (t.compoundKey != null) t.accessibilityHint else null,
+            onLongClick = t.compoundKey?.let { k -> { onSplit(k) } },
+        ) { onToken(t) }
+        TokenTap.GRAMMAR -> mod.clickable(interactionSource = interaction, indication = null) { onGrammar(t) }
         TokenTap.INERT -> mod
     }
     mod = mod.semantics { contentDescription = t.accessibilityLabel }
@@ -386,18 +415,19 @@ private fun ImageAnalysisView(reader: Reader, sourceId: Long, myLevel: app.kotob
     val app = LocalApp.current
     val c = Kotoba.colors
     val layer = remember(reader, myLevel) { reader.imageLayer(myLevel) }
-    val bitmap by produceState<android.graphics.Bitmap?>(null, sourceId) {
-        value = runCatching {
-            val path = app.core.sourceImage(sourceId)
-            withContext(Dispatchers.IO) {
-                val bounds = BitmapFactory.Options().apply { inJustDecodeBounds = true }
-                BitmapFactory.decodeFile(path, bounds)
-                var sample = 1
-                while (max(bounds.outWidth, bounds.outHeight) / sample > 3000) sample *= 2
-                BitmapFactory.decodeFile(path, BitmapFactory.Options().apply { inSampleSize = sample })
-            }
-        }.getOrNull()
+    // Expo useAuthedImageSource: loading / error / data (an error shows ErrorView, not a spinner).
+    val image = rememberAsync(sourceId) {
+        val path = app.core.sourceImage(sourceId)
+        withContext(Dispatchers.IO) {
+            val bounds = BitmapFactory.Options().apply { inJustDecodeBounds = true }
+            BitmapFactory.decodeFile(path, bounds)
+            var sample = 1
+            while (max(bounds.outWidth, bounds.outHeight) / sample > 3000) sample *= 2
+            BitmapFactory.decodeFile(path, BitmapFactory.Options().apply { inSampleSize = sample })
+                ?: throw IllegalStateException("cannot decode image")
+        }
     }
+    val bitmap = image.data
     var zoom by remember { mutableStateOf(0) }
     if (layer == null || layer.width <= 0 || layer.height <= 0) {
         EmptyState("图片数据不可用")
@@ -408,10 +438,11 @@ private fun ImageAnalysisView(reader: Reader, sourceId: Long, myLevel: app.kotob
         val widthPx = with(density) { maxWidth.toPx() } * ZOOMS[zoom]
         val scale = widthPx / layer.width
         val heightPx = layer.height * scale
-        Box(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).horizontalScroll(rememberScrollState(), enabled = zoom > 0)) {
+        Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(bottom = 72.dp)) {
+            Box(Modifier.horizontalScroll(rememberScrollState(), enabled = zoom > 0)) {
             Box(Modifier.size(with(density) { widthPx.toDp() }, with(density) { heightPx.toDp() })) {
                 bitmap?.let { Image(it.asImageBitmap(), null, Modifier.fillMaxSize(), contentScale = ContentScale.FillBounds) }
-                    ?: CircularProgressIndicator(Modifier.align(Alignment.Center))
+                if (image.loading && bitmap == null) CircularProgressIndicator(Modifier.align(Alignment.Center), color = c.primary)
                 Canvas(
                     Modifier.fillMaxSize().pointerInput(layer, scale) {
                         detectTapGestures { pos ->
@@ -430,25 +461,40 @@ private fun ImageAnalysisView(reader: Reader, sourceId: Long, myLevel: app.kotob
                         o.quads.forEach { q ->
                             val pts = q.points().map { Offset(it.x * scale, it.y * scale) }
                             val path = Path().apply { moveTo(pts[0].x, pts[0].y); pts.drop(1).forEach { lineTo(it.x, it.y) }; close() }
-                            drawPath(path, fill)
-                            if (o.tokenKey == selectedKey) drawPath(path, c.token.overlayStroke, style = Stroke(width = 1.5.dp.toPx()))
+                            if (o.tokenKey == selectedKey) {
+                                // Expo: pressedBg at 0.55 opacity plus the outline.
+                                drawPath(path, c.token.pressedBg, alpha = 0.55f)
+                                drawPath(path, c.token.overlayStroke, style = Stroke(width = 1.5.dp.toPx()))
+                            } else {
+                                drawPath(path, fill)
+                            }
                         }
                     }
                 }
             }
+            }
+            image.error?.let { ErrorView(it, { image.reload() }) }
+            Caption("点击高亮的词查看释义，「文本」页可以逐句阅读。", Modifier.padding(start = 16.dp, end = 16.dp, top = 10.dp))
         }
-        Column(Modifier.align(Alignment.BottomEnd).padding(Space.lg), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-            ZoomButton(Icons.Filled.Add, zoom < ZOOMS.size - 1) { zoom++ }
-            ZoomButton(Icons.Outlined.Remove, zoom > 0) { zoom-- }
+        // Expo zoom pill: − | 1.5× | +
+        Row(
+            Modifier.align(Alignment.BottomEnd).padding(end = 12.dp, bottom = 16.dp)
+                .clip(RoundedCornerShape(24.dp)).background(c.surface).border(0.5.dp, c.border, RoundedCornerShape(24.dp)).padding(horizontal = 4.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            ZoomButton(Icons.Outlined.Remove, "缩小", zoom > 0) { zoom-- }
+            val z = ZOOMS[zoom]
+            Text(if (z % 1f == 0f) "${z.toInt()}×" else "${z}×", Modifier.widthIn(min = 32.dp), color = c.textSecondary, fontSize = 13.sp, textAlign = TextAlign.Center)
+            ZoomButton(Icons.Filled.Add, "放大", zoom < ZOOMS.size - 1) { zoom++ }
         }
     }
 }
 
 @Composable
-private fun ZoomButton(icon: androidx.compose.ui.graphics.vector.ImageVector, enabled: Boolean, onClick: () -> Unit) {
+private fun ZoomButton(icon: androidx.compose.ui.graphics.vector.ImageVector, label: String, enabled: Boolean, onClick: () -> Unit) {
     val c = Kotoba.colors
-    Box(Modifier.size(44.dp).clip(RoundedCornerShape(22.dp)).background(c.surface).border(0.5.dp, c.border, RoundedCornerShape(22.dp)).clickable(enabled = enabled, onClick = onClick), Alignment.Center) {
-        Icon(icon, null, tint = if (enabled) c.text else c.textMuted)
+    Box(Modifier.size(44.dp).clip(RoundedCornerShape(22.dp)).clickable(enabled = enabled, role = Role.Button, onClick = onClick).semantics { contentDescription = label }, Alignment.Center) {
+        Icon(icon, null, tint = if (enabled) c.text else c.textMuted, modifier = Modifier.size(20.dp))
     }
 }
 
@@ -487,7 +533,7 @@ private fun StatusActions(
     } else {
         FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp), itemVerticalAlignment = Alignment.CenterVertically) {
             listOf(WordStatus.LEARNING, WordStatus.KNOWN, WordStatus.IGNORED).forEach { s ->
-                KChip(Zh.status(s), status == s, { onChange(s) }, color = c.status(s))
+                StatusChip(s, selected = status == s, onClick = { onChange(s) }, md = true)
             }
             if (busy != null) CircularProgressIndicator(Modifier.size(20.dp), strokeWidth = 2.dp)
             KButton(detailLabel, onDetail, variant = ButtonVariant.Ghost, size = ButtonSize.Sm)
@@ -513,12 +559,8 @@ private fun TokenSheet(reader: Reader, pick: TokenPick, onClose: () -> Unit, onC
     var error by remember(pick) { mutableStateOf<String?>(null) }
     val intervals = remember { app.core.pollIntervals() }
     val lookup = rememberAsync(pick, generate) { app.core.lookupToken(reader, pick.sentence, pick.key, generate) }
-    LaunchedEffect(lookup.data?.aiGlossPending) {
-        if (lookup.data?.aiGlossPending == true) {
-            delay(intervals.aiGlossMs.toLong())
-            lookup.reload()
-        }
-    }
+    // Keep polling for as long as the gloss stays pending (Expo refetchInterval).
+    PollWhile(lookup.data?.aiGlossPending == true, intervals.aiGlossMs.toLong()) { lookup.reload() }
     val status = local?.first ?: token.status
     val wordId = local?.second ?: token.wordId
     val grammarHere = remember(pick) { runCatching { reader.hitsAt(pick.sentence, pick.key, true) }.getOrDefault(emptyList()) }
@@ -644,12 +686,7 @@ private fun GrammarSheet(reader: Reader, pick: GrammarPick, onClose: () -> Unit,
     var error by remember(pick, index) { mutableStateOf<String?>(null) }
     val detail = rememberAsync(hit.grammarId) { app.core.grammarDetail(hit.grammarId) }
     val intervals = remember { app.core.pollIntervals() }
-    LaunchedEffect(detail.data?.point?.zhPending) {
-        if (detail.data?.point?.zhPending == true) {
-            delay(intervals.grammarZhMs.toLong())
-            detail.reload()
-        }
-    }
+    PollWhile(detail.data?.point?.zhPending == true, intervals.grammarZhMs.toLong()) { detail.reload() }
     val status = local?.first ?: detail.data?.mine?.status ?: hit.status
     val userGrammarId = local?.second ?: detail.data?.mine?.id ?: hit.userGrammarId
     val sentenceSegments = remember(pick, hit) { pick.sentence?.let { runCatching { reader.grammarSentenceSegments(it, hit.grammarId) }.getOrNull() } ?: emptyList() }

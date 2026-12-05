@@ -36,6 +36,7 @@ import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Switch
 import androidx.compose.material3.SwitchDefaults
 import androidx.compose.material3.Text
+import androidx.compose.material3.pulltorefresh.PullToRefreshBox
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
@@ -47,8 +48,14 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.focus.onFocusChanged
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.foundation.selection.toggleable
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
@@ -85,6 +92,7 @@ import app.kotoba.core.AdminUser
 import app.kotoba.core.AdminUserPatch
 import app.kotoba.core.AudioTarget
 import app.kotoba.core.CardType
+import app.kotoba.core.CoreException
 import app.kotoba.core.CreateInviteRequest
 import app.kotoba.core.DeviceSession
 import app.kotoba.core.JlptLevel
@@ -94,7 +102,9 @@ import app.kotoba.core.QuotaPatch
 import app.kotoba.core.UserRole
 import app.kotoba.core.UserSettingsPatch
 import app.kotoba.core.coreVersion
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 
 // =============================================================================================
 // Settings
@@ -112,7 +122,9 @@ fun SettingsScreen() {
     val settings by app.model.settings.collectAsState()
     val voices = rememberAsync(Unit) { app.core.listVoices() }
     var voiceSheet by remember { mutableStateOf(false) }
-    var cache by remember { mutableStateOf(app.core.cacheUsage()) }
+    // Directory walks: off the main thread.
+    var cacheBytes by remember { mutableStateOf<Long?>(null) }
+    LaunchedEffect(Unit) { cacheBytes = withContext(Dispatchers.IO) { app.core.cacheUsage().audioBytes.toLong() } }
     var limitDraft by remember(settings.dailyNewLimit) { mutableStateOf(settings.dailyNewLimit.toString()) }
 
     fun save(patch: UserSettingsPatch) {
@@ -140,7 +152,7 @@ fun SettingsScreen() {
                 FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                     KChip(Zh.Settings.myLevelUnset, settings.myLevel == null, { save(UserSettingsPatch(myLevel = NullableJlptLevel(null))) })
                     JlptLevel.entries.filter { it != JlptLevel.BEYOND }.forEach { l ->
-                        KChip(Zh.levelLabel(l), settings.myLevel == l, { save(UserSettingsPatch(myLevel = NullableJlptLevel(l))) }, color = c.level(l))
+                        KChip(Zh.levelLabel(l), settings.myLevel == l, { save(UserSettingsPatch(myLevel = NullableJlptLevel(l))) })
                     }
                 }
                 Caption(settings.myLevel?.let { Zh.Settings.myLevelCurrent(it.name) } ?: Zh.Settings.myLevelUnsetHint)
@@ -153,9 +165,19 @@ fun SettingsScreen() {
                 Body(Zh.Settings.dailyNewLimit, weight = FontWeight.SemiBold)
                 Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                     FilledTonalIconButton({ setLimit(settings.dailyNewLimit - 5) }) { Icon(Icons.Filled.Remove, "减少") }
-                    KTextField(limitDraft, { limitDraft = it.filter(Char::isDigit).take(3) }, Modifier.width(96.dp), keyboardType = KeyboardType.Number, onSubmit = { setLimit(limitDraft.toIntOrNull() ?: 0) })
+                    // Expo commits on submit and on end of editing (blur).
+                    var focused by remember { mutableStateOf(false) }
+                    KTextField(
+                        limitDraft, { limitDraft = it.filter(Char::isDigit).take(3) },
+                        Modifier.width(96.dp)
+                            .onFocusChanged { f ->
+                                if (focused && !f.hasFocus) setLimit(limitDraft.toIntOrNull() ?: 0)
+                                focused = f.hasFocus
+                            }
+                            .semantics { contentDescription = Zh.Settings.dailyNewLimit },
+                        keyboardType = KeyboardType.Number, imeAction = ImeAction.Done, onSubmit = { setLimit(limitDraft.toIntOrNull() ?: 0) },
+                    )
                     FilledTonalIconButton({ setLimit(settings.dailyNewLimit + 5) }) { Icon(Icons.Filled.Add, "增加") }
-                    if (limitDraft != settings.dailyNewLimit.toString()) KButton(Zh.Common.save, { setLimit(limitDraft.toIntOrNull() ?: 0) }, size = ButtonSize.Sm)
                 }
                 Caption(Zh.Settings.dailyNewLimitHint)
             }
@@ -199,12 +221,16 @@ fun SettingsScreen() {
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     Column(Modifier.weight(1f)) {
                         Body(Zh.Settings.audioCache, weight = FontWeight.SemiBold)
-                        Caption(Zh.Settings.cacheSize(formatBytes((cache.audioBytes + cache.imageBytes).toLong())))
+                        Caption(Zh.Settings.cacheSize(formatBytes(cacheBytes ?: 0L)))
                     }
                     KButton(Zh.Settings.clearCache, {
-                        runCatching { app.core.clearCache() }
-                        cache = app.core.cacheUsage()
-                        app.toast(Zh.Settings.cacheCleared)
+                        scope.launch {
+                            cacheBytes = withContext(Dispatchers.IO) {
+                                runCatching { app.core.clearAudioCache() }
+                                app.core.cacheUsage().audioBytes.toLong()
+                            }
+                            app.toast(Zh.Settings.cacheCleared)
+                        }
                     }, variant = ButtonVariant.Secondary, size = ButtonSize.Sm)
                 }
             }
@@ -221,12 +247,16 @@ fun SettingsScreen() {
 private fun SwitchRow(title: String, hint: String?, value: Boolean, onChange: (Boolean) -> Unit) {
     val c = Kotoba.colors
     SurfaceCard {
-        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+        // One toggleable row so TalkBack announces the title with the switch (Expo accessibilityLabel).
+        Row(
+            Modifier.toggleable(value, role = Role.Switch, onValueChange = onChange),
+            verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp),
+        ) {
             Column(Modifier.weight(1f)) {
                 Body(title, weight = FontWeight.SemiBold)
                 hint?.let { Caption(it) }
             }
-            Switch(value, onChange, colors = SwitchDefaults.colors(checkedTrackColor = c.primary, uncheckedTrackColor = c.border))
+            Switch(value, null, colors = SwitchDefaults.colors(checkedTrackColor = c.primary, uncheckedTrackColor = c.border))
         }
     }
 }
@@ -270,7 +300,8 @@ private fun VoiceSheet(selected: Int, onSelect: (Int) -> Unit) {
 // Sessions
 // =============================================================================================
 
-/** Signed-in devices; remove the ones not in use. */
+/** Signed-in devices (revoke) and password change (Expo `app/sessions.tsx`). */
+@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun SessionsScreen() {
     val app = LocalApp.current
@@ -285,7 +316,6 @@ fun SessionsScreen() {
             scope.launch {
                 try {
                     app.core.revokeSession(d.id)
-                    app.toast(Zh.Sessions.revoked)
                     sessions.reload()
                 } catch (e: Exception) {
                     app.toast(errorMessage(e))
@@ -295,33 +325,110 @@ fun SessionsScreen() {
             }
         }
     }
+    fun revokeOthers(others: List<DeviceSession>) {
+        confirm = ConfirmRequest(Zh.Sessions.revokeOthers, Zh.Sessions.revokeOthersConfirm(others.size), Zh.Auth.revokeSession, true) {
+            scope.launch {
+                for (d in others) {
+                    try {
+                        app.core.revokeSession(d.id)
+                    } catch (e: Exception) {
+                        app.toast(errorMessage(e))
+                        break
+                    }
+                }
+                sessions.reload()
+            }
+        }
+    }
     Scaffold(containerColor = c.background, topBar = { BackTopBar(Zh.Screens.sessions) }) { padding ->
-        Column(Modifier.padding(padding).fillMaxSize().verticalScroll(rememberScrollState()).padding(Space.lg), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-            val list = sessions.data
-            when {
-                list == null && sessions.error != null -> ErrorView(sessions.error!!, { sessions.reload() })
-                list == null -> Box(Modifier.fillMaxWidth().height(240.dp)) { LoadingView() }
-                list.isEmpty() -> Body(Zh.Sessions.empty, color = c.textMuted)
-                else -> list.forEach { d ->
-                    SurfaceCard {
-                        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                            Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
-                                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                                    Body(d.deviceName, weight = FontWeight.SemiBold)
-                                    if (d.current) Caption(Zh.Auth.currentDevice, color = c.primary)
+        PullToRefreshBox(sessions.refreshing, { sessions.refresh() }, Modifier.padding(padding).fillMaxSize()) {
+            Column(Modifier.fillMaxSize().imePadding().verticalScroll(rememberScrollState()).padding(Space.lg).padding(bottom = 24.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                val list = sessions.data
+                when {
+                    list == null && sessions.error != null -> ErrorView(sessions.error!!, { sessions.reload() })
+                    list == null -> Box(Modifier.fillMaxWidth().height(240.dp)) { LoadingView() }
+                    list.isEmpty() -> Body(Zh.Sessions.empty, color = c.textMuted)
+                    else -> list.forEach { d ->
+                        SurfaceCard {
+                            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                                Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                                    // Expo: the "当前设备" mark is inline after the name.
+                                    Text(
+                                        androidx.compose.ui.text.buildAnnotatedString {
+                                            append(d.deviceName)
+                                            if (d.current) {
+                                                pushStyle(androidx.compose.ui.text.SpanStyle(color = c.primary, fontSize = 13.sp, fontWeight = FontWeight.Normal))
+                                                append("  ${Zh.Auth.currentDevice}")
+                                                pop()
+                                            }
+                                        },
+                                        color = c.text, fontSize = 16.sp, lineHeight = 23.sp, fontWeight = FontWeight.SemiBold,
+                                    )
+                                    Caption(Zh.Auth.lastSeen(formatRelativeTime(d.lastSeenAt)), color = c.textSecondary)
+                                    Caption(Zh.Sessions.createdAt(formatDateTime(d.createdAt)))
                                 }
-                                Caption(Zh.Auth.lastSeen(formatRelativeTime(d.lastSeenAt)), color = c.textSecondary)
-                                Caption(Zh.Sessions.createdAt(formatDateTime(d.createdAt)))
+                                if (d.current) Caption(Zh.Sessions.revokeCurrentHint, Modifier.width(130.dp), align = TextAlign.End)
+                                else KButton(Zh.Auth.revokeSession, { revoke(d) }, variant = ButtonVariant.Secondary, size = ButtonSize.Sm, loading = busy == d.id)
                             }
-                            if (d.current) Caption(Zh.Sessions.revokeCurrentHint, Modifier.width(110.dp))
-                            else KButton(Zh.Auth.revokeSession, { revoke(d) }, variant = ButtonVariant.Secondary, size = ButtonSize.Sm, loading = busy == d.id)
                         }
                     }
                 }
+                val others = list.orEmpty().filter { !it.current }
+                if (others.size > 1) KButton(Zh.Sessions.revokeOthers, { revokeOthers(others) }, variant = ButtonVariant.Ghost)
+
+                SectionHeader(Zh.Auth.changePassword)
+                PasswordForm { sessions.reload() }
             }
         }
     }
     ConfirmHost(confirm) { confirm = null }
+}
+
+/** Expo `PasswordForm` (sessions screen). */
+@Composable
+private fun PasswordForm(onChanged: () -> Unit) {
+    val app = LocalApp.current
+    val c = Kotoba.colors
+    val scope = rememberCoroutineScope()
+    var old by remember { mutableStateOf("") }
+    var new1 by remember { mutableStateOf("") }
+    var new2 by remember { mutableStateOf("") }
+    var busy by remember { mutableStateOf(false) }
+    var error by remember { mutableStateOf<String?>(null) }
+    val newError = when {
+        new1.isNotEmpty() && (new1.length < 8 || new1.length > 128) -> Zh.Auth.passwordHint
+        new1.isNotEmpty() && new1 == old -> Zh.Auth.sameAsOld
+        else -> null
+    }
+    val confirmError = if (new2.isNotEmpty() && new2 != new1) Zh.Auth.passwordMismatch else null
+    val can = old.isNotEmpty() && new1.isNotEmpty() && newError == null && new1 == new2
+    fun submit() {
+        if (!can || busy) return
+        busy = true
+        error = null
+        scope.launch {
+            try {
+                app.core.changePassword(old, new1)
+                old = ""; new1 = ""; new2 = ""
+                app.toast(Zh.Auth.passwordChanged)
+                onChanged()
+            } catch (e: Exception) {
+                error = if (e is CoreException.Server && e.code == "invalid_credentials") Zh.Auth.wrongOld else errorMessage(e)
+            } finally {
+                busy = false
+            }
+        }
+    }
+    SurfaceCard {
+        Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+            KTextField(old, { old = it }, label = Zh.Auth.oldPassword, password = true)
+            KTextField(new1, { new1 = it }, label = Zh.Auth.newPassword, password = true, hint = Zh.Auth.passwordHint, error = newError)
+            KTextField(new2, { new2 = it }, label = Zh.Auth.passwordConfirm, password = true, error = confirmError, imeAction = ImeAction.Done, onSubmit = { submit() })
+            error?.let { Body(it, color = c.danger) }
+            Caption(Zh.Me.changePasswordHint)
+            KButton(Zh.Auth.changePassword, { submit() }, loading = busy, enabled = can, fullWidth = true)
+        }
+    }
 }
 
 // =============================================================================================
@@ -389,7 +496,7 @@ fun AdminScreen() {
                 return@Column
             }
             Segmented(AdminTab.entries.map { it to it.label }, tab, { tab = it }, Modifier.fillMaxWidth().padding(horizontal = Space.lg, vertical = 10.dp))
-            Column(Modifier.fillMaxSize().imePadding().verticalScroll(rememberScrollState()).padding(horizontal = Space.lg).padding(bottom = Space.xl), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+            Box(Modifier.weight(1f).fillMaxWidth()) {
                 when (tab) {
                     AdminTab.Overview -> AdminOverview()
                     AdminTab.Invites -> AdminInvites()
@@ -398,6 +505,15 @@ fun AdminScreen() {
                 }
             }
         }
+    }
+}
+
+/** Scrollable admin tab content with pull-to-refresh (Expo RefreshControl on every tab). */
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+private fun AdminTabContent(refreshing: Boolean, onRefresh: () -> Unit, content: @Composable androidx.compose.foundation.layout.ColumnScope.() -> Unit) {
+    PullToRefreshBox(refreshing, onRefresh, Modifier.fillMaxSize()) {
+        Column(Modifier.fillMaxSize().imePadding().verticalScroll(rememberScrollState()).padding(horizontal = Space.lg).padding(bottom = Space.xl), verticalArrangement = Arrangement.spacedBy(10.dp), content = content)
     }
 }
 
@@ -415,10 +531,11 @@ private fun AdminOverview() {
     val c = Kotoba.colors
     val stats = rememberAsync(Unit) { app.core.adminStats() }
     val health = rememberAsync(Unit) { app.core.health() }
+    AdminTabContent(stats.refreshing || health.refreshing, { stats.refresh(); health.refresh() }) {
     val s = stats.data
     if (s == null) {
         if (stats.error != null) ErrorView(stats.error!!, { stats.reload() }) else Box(Modifier.fillMaxWidth().height(200.dp)) { LoadingView() }
-        return
+        return@AdminTabContent
     }
     FlowRow(horizontalArrangement = Arrangement.spacedBy(10.dp), verticalArrangement = Arrangement.spacedBy(10.dp), maxItemsInEachRow = 2) {
         listOf(Zh.Admin.users to s.users.toString(), Zh.Admin.words to s.words.toString(), Zh.Admin.sources to s.sources.toString(), Zh.Admin.disk to "%,d MB".format(s.diskMb)).forEach { (k, v) ->
@@ -444,6 +561,7 @@ private fun AdminOverview() {
             else -> Body(Zh.Common.loading, color = c.textMuted)
         }
     }
+    }
 }
 
 @Composable
@@ -460,6 +578,7 @@ private fun AdminInvites() {
     fun copy(code: String) {
         context.getSystemService(ClipboardManager::class.java)?.setPrimaryClip(ClipData.newPlainText("invite", code))
     }
+    AdminTabContent(invites.refreshing, { invites.refresh() }) {
     SurfaceCard {
         Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
             KTextField(days, { days = it.filter(Char::isDigit) }, Modifier.weight(1f), label = Zh.Admin.expiresInDays, keyboardType = KeyboardType.Number)
@@ -513,6 +632,7 @@ private fun AdminInvites() {
             }
         }
     }
+    }
     ConfirmHost(confirm) { confirm = null }
 }
 
@@ -542,6 +662,7 @@ private fun AdminUsers() {
             }
         }
     }
+    AdminTabContent(users.refreshing, { users.refresh() }) {
     val list = users.data
     when {
         list == null && users.error != null -> ErrorView(users.error!!, { users.reload() })
@@ -570,6 +691,7 @@ private fun AdminUsers() {
                 }
             }
         }
+    }
     }
     ConfirmHost(confirm) { confirm = null }
     editing?.let { u ->
@@ -607,9 +729,17 @@ private fun AdminJobs() {
     val c = Kotoba.colors
     var status by remember { mutableStateOf<JobStatus?>(null) }
     val jobs = rememberAsync(status) { app.core.adminListJobs(AdminJobsQuery(status)) }
+    // Expo refetchInterval: 5000 while the jobs tab is shown.
+    LaunchedEffect(Unit) {
+        while (true) {
+            kotlinx.coroutines.delay(5_000)
+            if (!jobs.loading) jobs.reload()
+        }
+    }
+    AdminTabContent(jobs.refreshing, { jobs.refresh() }) {
     FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
         KChip(Zh.Common.all, status == null, { status = null })
-        listOf(JobStatus.QUEUED, JobStatus.RUNNING, JobStatus.DONE, JobStatus.FAILED).forEach { s ->
+        listOf(JobStatus.QUEUED, JobStatus.RUNNING, JobStatus.FAILED, JobStatus.DONE).forEach { s ->
             KChip(Zh.jobStatus(s, admin = true), status == s, { status = s })
         }
     }
@@ -628,9 +758,10 @@ private fun AdminJobs() {
                         else -> c.warning
                     })
                 }
-                Caption(Zh.Admin.jobUpdated(formatDateTime(j.updatedAt)))
+                Caption(Zh.Admin.jobUpdated(formatRelativeTime(j.updatedAt)))
                 j.error?.let { Caption(it, color = c.danger) }
             }
         }
+    }
     }
 }

@@ -27,6 +27,8 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.semantics.clearAndSetSemantics
+import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
@@ -93,7 +95,7 @@ private fun StatsBody(v: StatsView, days: Int) {
     }
     FlowRow(horizontalArrangement = Arrangement.spacedBy(10.dp), verticalArrangement = Arrangement.spacedBy(10.dp), maxItemsInEachRow = 2) {
         val m = Modifier.weight(1f)
-        Tile(Zh.Stats.retention, "${(s.retention * 100).roundToInt()}%", m)
+        Tile(Zh.Stats.retention, "${(s.retention * 100).roundToInt()}%", m, hint = Zh.Stats.retentionHint)
         Tile(Zh.Stats.totalWords, s.totalWords.toString(), m)
         Tile(Zh.Stats.learning, s.learning.toString(), m)
         Tile(Zh.Stats.known, s.known.toString(), m)
@@ -163,8 +165,9 @@ private fun Legend(color: Color, label: String) {
 }
 
 @Composable
-private fun Tile(label: String, value: String, modifier: Modifier) {
-    SurfaceCard(modifier) {
+private fun Tile(label: String, value: String, modifier: Modifier, hint: String? = null) {
+    // Expo accessibilityLabel: "label：value。hint".
+    SurfaceCard(modifier.clearAndSetSemantics { contentDescription = if (hint != null) "$label：$value。$hint" else "$label：$value" }) {
         Heading(value)
         Caption(label, color = Kotoba.colors.textSecondary)
     }

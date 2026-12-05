@@ -86,12 +86,18 @@ class PagedList<T> {
     var refreshing by mutableStateOf(false)
     var error by mutableStateOf<Throwable?>(null)
     var loaded by mutableStateOf(false)
+    /** The library tick of the last successful first-page load (cached lists reload when it moved). */
+    var stamp: Int = -1
 
-    suspend fun load(reset: Boolean, fetch: suspend (cursor: String?) -> Pair<List<T>, String?>) {
+    /**
+     * Loads the first page ([reset]) or the next one. [pulled] = started by pull to refresh (shows
+     * the indicator; background reloads keep the shown items without it).
+     */
+    suspend fun load(reset: Boolean, fetch: suspend (cursor: String?) -> Pair<List<T>, String?>, pulled: Boolean = false) {
         if (loading && !reset) return
         if (!reset && done) return
         loading = true
-        if (reset) refreshing = loaded
+        if (reset) refreshing = pulled && loaded
         try {
             val (page, next) = fetch(if (reset) null else cursor)
             if (reset) items.clear()
@@ -109,6 +115,13 @@ class PagedList<T> {
             refreshing = false
         }
     }
+
+    /** First load, or a reload when [tick] (library changes) moved since the last one. */
+    suspend fun ensureFresh(tick: Int, fetch: suspend (cursor: String?) -> Pair<List<T>, String?>) {
+        if (loaded && stamp == tick && error == null) return
+        load(true, fetch)
+        if (error == null) stamp = tick
+    }
 }
 
 /** Reading tab: import entry points and my sources (recent / by difficulty). */
@@ -119,22 +132,18 @@ fun ReadingTab() {
     val c = Kotoba.colors
     val scope = rememberCoroutineScope()
     var sort by rememberSaveable { mutableStateOf(SourceSort.RECENT) }
-    val list = remember(sort) { PagedList<SourceSummary>() }
+    val list = remember(sort) { app.cache.getOrPut("sources:$sort") { PagedList<SourceSummary>() } }
     val libraryTick by app.model.libraryTick.collectAsState()
     var confirm by remember { mutableStateOf<ConfirmRequest?>(null) }
     val fetch: suspend (String?) -> Pair<List<SourceSummary>, String?> = { cursor ->
         val page = app.core.listSources(SourcesQuery(sort = sort, sourceType = null, cursor = cursor, limit = 20))
         page.items to page.nextCursor
     }
-    LaunchedEffect(sort, libraryTick) { list.load(true, fetch) }
+    LaunchedEffect(sort, libraryTick) { list.ensureFresh(libraryTick, fetch) }
     val listState = rememberLazyListState()
-    LaunchedEffect(listState, list) {
-        snapshotFlow { listState.layoutInfo.visibleItemsInfo.lastOrNull()?.index ?: 0 }.collect { last ->
-            if (last >= listState.layoutInfo.totalItemsCount - 4 && list.loaded && !list.done) list.load(false, fetch)
-        }
-    }
+    LoadMoreEffect(listState, { list.loaded && !list.done && !list.loading }) { list.load(false, fetch) }
 
-    PullToRefreshBox(list.refreshing, { scope.launch { list.load(true, fetch) } }, Modifier.fillMaxSize()) {
+    PullToRefreshBox(list.refreshing, { scope.launch { list.load(true, fetch, pulled = true) } }, Modifier.fillMaxSize()) {
         LazyColumn(Modifier.fillMaxSize(), listState, contentPadding = androidx.compose.foundation.layout.PaddingValues(Space.lg), verticalArrangement = Arrangement.spacedBy(10.dp)) {
             item {
                 Column(verticalArrangement = Arrangement.spacedBy(Space.lg), modifier = Modifier.padding(bottom = Space.xs)) {

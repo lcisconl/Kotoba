@@ -66,6 +66,8 @@ import app.kotoba.client.ui.components.RubyWord
 import app.kotoba.client.ui.components.SectionHeader
 import app.kotoba.client.ui.components.SurfaceCard
 import app.kotoba.client.ui.components.formatDateTime
+import app.kotoba.client.ui.components.PollWhile
+import app.kotoba.client.ui.components.StatusChip
 import app.kotoba.client.ui.components.rememberAsync
 import app.kotoba.client.ui.errorMessage
 import app.kotoba.client.ui.theme.Kotoba
@@ -94,13 +96,11 @@ fun WordScreen(id: Long) {
     val c = Kotoba.colors
     val detail = rememberAsync(id) { app.core.wordDetail(id) }
     val intervals = remember { app.core.pollIntervals() }
-    LaunchedEffect(detail.data?.pending) {
-        if (detail.data?.pending == true) {
-            delay(intervals.wordDetailMs.toLong())
-            detail.reload()
-        }
-    }
     val d = detail.data
+    // Expo refetchInterval: while the meaning, the AI gloss or any example translation is pending,
+    // computed from the current (possibly locally patched) view, every poll re-armed.
+    val pending = d != null && (d.pending || d.word.meaning.pending || d.lookup?.aiGlossPending == true || d.examples.any { it.translationPending })
+    PollWhile(pending, intervals.wordDetailMs.toLong()) { detail.reload() }
     Scaffold(containerColor = c.background, topBar = { BackTopBar(d?.word?.lemma ?: Zh.Screens.word) }) { padding ->
         Box(Modifier.padding(padding).fillMaxSize()) {
             when {
@@ -169,8 +169,8 @@ private fun WordBody(d: WordDetailView, onUpdate: (WordDetailView) -> Unit) {
         SectionHeader(Zh.Lib.status)
         FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp), itemVerticalAlignment = Alignment.CenterVertically) {
             listOf(WordStatus.LEARNING, WordStatus.KNOWN, WordStatus.IGNORED).forEach { s ->
-                KChip(Zh.status(s), word.status == s, {
-                    if (readOnly || statusBusy || s == word.status) return@KChip
+                StatusChip(s, selected = word.status == s, md = true, onClick = {
+                    if (readOnly || statusBusy || s == word.status) return@StatusChip
                     statusBusy = true; error = null
                     scope.launch {
                         try {
@@ -181,7 +181,7 @@ private fun WordBody(d: WordDetailView, onUpdate: (WordDetailView) -> Unit) {
                             statusBusy = false
                         }
                     }
-                }, color = c.status(s))
+                })
             }
             if (statusBusy) CircularProgressIndicator(Modifier.size(20.dp), strokeWidth = 2.dp)
         }

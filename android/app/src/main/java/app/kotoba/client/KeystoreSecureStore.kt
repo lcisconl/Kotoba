@@ -42,24 +42,38 @@ class KeystoreSecureStore(context: Context) : SecureStore {
             val cipher = Cipher.getInstance(TRANSFORMATION)
             cipher.init(Cipher.DECRYPT_MODE, key(), GCMParameterSpec(128, raw, 0, IV_LEN))
             String(cipher.doFinal(raw, IV_LEN, raw.size - IV_LEN), Charsets.UTF_8)
-        } catch (e: Exception) {
+        } catch (e: Throwable) {
             Log.w(TAG, "cannot decrypt $key; dropping it", e)
-            prefs.edit().remove(key).apply()
+            runCatching { prefs.edit().remove(key).commit() }
             null
         }
     }
 
+    // SecureStore methods must never throw: an exception crossing into Rust panics the core.
+    // Writes use commit() so a rotated refresh token is on disk before the core continues (the
+    // server has already retired the old one; a stale token on disk would revoke the session).
+
     @Synchronized
     override fun set(key: String, value: String) {
-        val cipher = Cipher.getInstance(TRANSFORMATION)
-        cipher.init(Cipher.ENCRYPT_MODE, key())
-        val sealed = cipher.iv + cipher.doFinal(value.toByteArray(Charsets.UTF_8))
-        prefs.edit().putString(key, Base64.encodeToString(sealed, Base64.NO_WRAP)).apply()
+        try {
+            val cipher = Cipher.getInstance(TRANSFORMATION)
+            cipher.init(Cipher.ENCRYPT_MODE, key())
+            val sealed = cipher.iv + cipher.doFinal(value.toByteArray(Charsets.UTF_8))
+            if (!prefs.edit().putString(key, Base64.encodeToString(sealed, Base64.NO_WRAP)).commit()) {
+                Log.w(TAG, "cannot persist $key")
+            }
+        } catch (e: Throwable) {
+            Log.e(TAG, "cannot encrypt $key", e)
+        }
     }
 
     @Synchronized
     override fun delete(key: String) {
-        prefs.edit().remove(key).apply()
+        try {
+            prefs.edit().remove(key).commit()
+        } catch (e: Throwable) {
+            Log.e(TAG, "cannot delete $key", e)
+        }
     }
 
     private companion object {

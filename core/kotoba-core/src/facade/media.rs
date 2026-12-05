@@ -180,6 +180,11 @@ impl KotobaCore {
         CacheUsage { audio_bytes: self.audio.size(), image_bytes: self.images.size() }
     }
 
+    /// Deletes only the cached audio (settings → "清除音频缓存"; Expo `clearAudioCache`).
+    pub fn clear_audio_cache(&self) -> Result<(), CoreError> {
+        self.audio.clear()
+    }
+
     /// Deletes cached audio, images and exports (the database is kept).
     pub fn clear_cache(&self) -> Result<(), CoreError> {
         self.audio.clear()?;

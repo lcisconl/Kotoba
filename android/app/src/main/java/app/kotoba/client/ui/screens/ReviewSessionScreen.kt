@@ -42,6 +42,12 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.clearAndSetSemantics
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.disabled
+import androidx.compose.ui.semantics.onClick
+import androidx.compose.ui.semantics.role
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.SpanStyle
@@ -211,7 +217,15 @@ fun ReviewSessionScreen() {
                                     val b = s.buttons.firstOrNull { it.rating == r }
                                     Column(
                                         Modifier.weight(1f).defaultMinSize(minHeight = 56.dp).clip(RoundedCornerShape(10.dp)).background(c.surfaceAlt)
-                                            .border(1.5.dp, c.rating(r), RoundedCornerShape(10.dp)).clickable(enabled = !busy) { rate(r) }.padding(vertical = 6.dp),
+                                            .border(1.5.dp, c.rating(r), RoundedCornerShape(10.dp)).clickable(enabled = !busy, role = Role.Button) { rate(r) }
+                                            // Expo accessibilityLabel: "良好，下次复习：3天后" (the rating alone while previews load).
+                                            .clearAndSetSemantics {
+                                                contentDescription = b?.let { Zh.Session.rateHint(Zh.rating(r), it.label) } ?: Zh.rating(r)
+                                                role = Role.Button
+                                                if (busy) disabled()
+                                                onClick { if (!busy) rate(r); true }
+                                            }
+                                            .padding(vertical = 6.dp),
                                         horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.Center,
                                     ) {
                                         Caption(b?.label ?: " ")
@@ -344,7 +358,8 @@ private fun GrammarFaceView(f: GrammarFace, revealed: Boolean) {
                             else append(s.text)
                         }
                     },
-                    color = c.text, fontSize = 22.sp, lineHeight = 34.sp, textAlign = TextAlign.Center,
+                    // Expo AppText variant "title": 28 bold, line height 34.
+                    color = c.text, fontSize = 28.sp, lineHeight = 34.sp, fontWeight = FontWeight.Bold, textAlign = TextAlign.Center,
                 )
                 if (!blank) AudioButton(AudioTarget.Text(sentence.text.take(200), null, null), size = 18.dp, showCredit = false)
             }
@@ -416,7 +431,7 @@ private fun Summary(s: ReviewSessionSnapshot, onContinue: () -> Unit) {
     val accuracy = (stats.reviewed - stats.again).toDouble() / stats.reviewed
     val minutes = (System.currentTimeMillis() - stats.startedAt) / 60_000.0
     Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(Space.lg), verticalArrangement = Arrangement.spacedBy(16.dp)) {
-        Heading(Zh.Summary.title, Modifier.fillMaxWidth(), align = TextAlign.Center, size = 24)
+        Text(Zh.Summary.title, Modifier.fillMaxWidth(), color = c.text, fontSize = 28.sp, lineHeight = 34.sp, fontWeight = FontWeight.Bold, textAlign = TextAlign.Center)
         FlowRow(horizontalArrangement = Arrangement.spacedBy(10.dp), verticalArrangement = Arrangement.spacedBy(10.dp), maxItemsInEachRow = 2) {
             Tile(Zh.Summary.reviewed, stats.reviewed.toString(), Modifier.weight(1f))
             Tile(Zh.Summary.accuracy, "${(accuracy * 100).roundToInt()}%", Modifier.weight(1f))

@@ -42,6 +42,7 @@ import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
@@ -49,6 +50,8 @@ import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.unit.dp
@@ -88,6 +91,8 @@ import app.kotoba.core.WordStatus
 import app.kotoba.core.WordsQuery
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
+import org.json.JSONObject
+import org.json.JSONTokener
 
 /** Custom meaning, else the first [max] Chinese meanings (Expo `wordMeaningText`). */
 fun wordMeaningText(w: Word, max: Int = 3): String =
@@ -96,24 +101,100 @@ fun wordMeaningText(w: Word, max: Int = 3): String =
 /** Infinite-scroll trigger for a LazyColumn. */
 @Composable
 fun LoadMoreEffect(state: androidx.compose.foundation.lazy.LazyListState, canLoad: () -> Boolean, load: suspend () -> Unit) {
+    // The lambdas close over the current query's list: always call the latest ones.
+    val currentCanLoad by rememberUpdatedState(canLoad)
+    val currentLoad by rememberUpdatedState(load)
     LaunchedEffect(state) {
-        snapshotFlow { (state.layoutInfo.visibleItemsInfo.lastOrNull()?.index ?: 0) to state.layoutInfo.totalItemsCount }
-            .collect { (last, total) -> if (total > 0 && last >= total - 4 && canLoad()) load() }
+        snapshotFlow { Triple(state.layoutInfo.visibleItemsInfo.lastOrNull()?.index ?: 0, state.layoutInfo.totalItemsCount, currentCanLoad()) }
+            .collect { (last, total, can) -> if (total > 0 && last >= total - 4 && can) currentLoad() }
     }
 }
+
+/** Enum value as the API / Expo pref wire string ("n3", "learning", "recent"). */
+internal fun Enum<*>.wire(): String = name.lowercase()
+internal inline fun <reified E : Enum<E>> wireEnum(s: String?): E? = s?.let { v -> enumValues<E>().firstOrNull { it.name.lowercase() == v } }
+
+/**
+ * A device pref (core `getPref`/`setPref`, Expo `usePref`) held in the UI cache so that coming
+ * back to a screen reads it synchronously. `null` until loaded the first time.
+ */
+@Composable
+internal fun <T : Any> rememberPref(key: String, parse: (String?) -> T, encode: (T) -> String): Pair<T?, (T) -> Unit> {
+    val app = LocalApp.current
+    val scope = rememberCoroutineScope()
+    var value by remember(key) { mutableStateOf(app.cache.get<T>("pref:$key")) }
+    LaunchedEffect(key) {
+        if (value == null) {
+            val loaded = parse(runCatching { app.core.getPref(key) }.getOrNull())
+            app.cache.put("pref:$key", loaded)
+            value = loaded
+        }
+    }
+    return value to { v: T ->
+        value = v
+        app.cache.put("pref:$key", v)
+        scope.launch { runCatching { app.core.setPref(key, encode(v)) } }
+    }
+}
+
+/** A JSON string pref value ("\"grammar\"" -> grammar). */
+internal fun jsonString(raw: String?): String? = raw?.let { runCatching { JSONTokener(it).nextValue() as? String }.getOrNull() }
 
 /** Library tab: words or grammar (「单词 | 语法」). */
 @Composable
 fun LibraryTab() {
-    var grammar by rememberSaveable { mutableStateOf(false) }
+    // Expo usePref("library.mode", "words").
+    val (mode, setMode) = rememberPref("library.mode", { raw -> if (jsonString(raw) == "grammar") "grammar" else "words" }, { JSONObject.quote(it) })
+    if (mode == null) return
+    val grammar = mode == "grammar"
     val switcher: @Composable () -> Unit = {
-        Segmented(listOf(false to Zh.Grammar.libWords, true to Zh.Grammar.libGrammar), grammar, { grammar = it }, Modifier.fillMaxWidth())
+        Segmented(listOf(false to Zh.Grammar.libWords, true to Zh.Grammar.libGrammar), grammar, { setMode(if (it) "grammar" else "words") }, Modifier.fillMaxWidth())
     }
     if (grammar) GrammarLibrary(switcher) else WordLibrary(switcher)
 }
 
 private data class WordFilters(val level: JlptLevel? = null, val status: WordStatus? = null, val tag: String? = null, val sourceId: Long? = null, val sort: WordSort = WordSort.RECENT) {
     val active get() = listOfNotNull(level, status, tag, sourceId).size
+
+    /** Expo `library.filters` JSON: {level?, status?, tag?, sourceId?, sort}. */
+    fun toJson(): String = JSONObject().apply {
+        level?.let { put("level", it.wire()) }
+        status?.let { put("status", it.wire()) }
+        tag?.let { put("tag", it) }
+        sourceId?.let { put("sourceId", it) }
+        put("sort", sort.wire())
+    }.toString()
+
+    companion object {
+        fun parse(raw: String?): WordFilters = runCatching {
+            val o = JSONObject(raw!!)
+            WordFilters(
+                level = wireEnum<JlptLevel>(o.optString("level").ifEmpty { null }),
+                status = wireEnum<WordStatus>(o.optString("status").ifEmpty { null }),
+                tag = o.optString("tag").ifEmpty { null },
+                sourceId = if (o.has("sourceId") && !o.isNull("sourceId")) o.getLong("sourceId") else null,
+                sort = wireEnum<WordSort>(o.optString("sort").ifEmpty { null }) ?: WordSort.RECENT,
+            )
+        }.getOrDefault(WordFilters())
+    }
+}
+
+private data class GrammarFilters(val level: JlptLevel? = null, val status: GrammarStatusFilter = GrammarStatusFilter.MINE) {
+    /** Expo `library.grammarFilters` JSON: {level?, status}. */
+    fun toJson(): String = JSONObject().apply {
+        level?.let { put("level", it.wire()) }
+        put("status", status.wire())
+    }.toString()
+
+    companion object {
+        fun parse(raw: String?): GrammarFilters = runCatching {
+            val o = JSONObject(raw!!)
+            GrammarFilters(
+                level = wireEnum<JlptLevel>(o.optString("level").ifEmpty { null }),
+                status = wireEnum<GrammarStatusFilter>(o.optString("status").ifEmpty { null }) ?: GrammarStatusFilter.MINE,
+            )
+        }.getOrDefault(GrammarFilters())
+    }
 }
 
 @OptIn(ExperimentalMaterial3Api::class)
@@ -126,28 +207,32 @@ private fun WordLibrary(switcher: @Composable () -> Unit) {
     var search by rememberSaveable { mutableStateOf("") }
     var q by remember { mutableStateOf(search.trim()) }
     LaunchedEffect(search) { delay(300); q = search.trim() }
-    var filters by remember { mutableStateOf(WordFilters()) }
+    val (storedFilters, setFilters) = rememberPref("library.filters", WordFilters::parse, WordFilters::toJson)
+    val filters = storedFilters ?: WordFilters()
     var sheet by remember { mutableStateOf(false) }
     val libraryTick by app.model.libraryTick.collectAsState()
     val query = WordsQuery(pos, filters.level, filters.tag, filters.status, filters.sourceId, q.ifEmpty { null }, filters.sort, null, 30)
-    val list = remember(query) { PagedList<Word>() }
-    var offline by remember(query) { mutableStateOf(false) }
+    // Kept across navigation (word detail and back keeps the pages; Expo query cache).
+    val list = remember(query) { app.cache.getOrPut("words:$query") { PagedList<Word>() } }
+    val offlineKey = "words-offline:$query"
+    var offline by remember(query) { mutableStateOf(app.cache.get<Boolean>(offlineKey) ?: false) }
     val fetch: suspend (String?) -> Pair<List<Word>, String?> = { cursor ->
         val page = app.core.listWords(query.copy(cursor = cursor))
         offline = page.offline
+        app.cache.put(offlineKey, page.offline)
         page.items to page.nextCursor
     }
-    LaunchedEffect(query, libraryTick) { list.load(true, fetch) }
+    LaunchedEffect(query, libraryTick, storedFilters != null) { if (storedFilters != null) list.ensureFresh(libraryTick, fetch) }
     val state = rememberLazyListState()
     LoadMoreEffect(state, { list.loaded && !list.done && !list.loading }) { list.load(false, fetch) }
 
-    PullToRefreshBox(list.refreshing, { scope.launch { list.load(true, fetch) } }, Modifier.fillMaxSize()) {
+    PullToRefreshBox(list.refreshing, { scope.launch { list.load(true, fetch, pulled = true) } }, Modifier.fillMaxSize()) {
         LazyColumn(Modifier.fillMaxSize(), state, PaddingValues(Space.lg), verticalArrangement = Arrangement.spacedBy(8.dp)) {
             item {
                 Column(verticalArrangement = Arrangement.spacedBy(10.dp), modifier = Modifier.padding(bottom = 4.dp)) {
                     switcher()
                     Row(verticalAlignment = Alignment.CenterVertically) {
-                        KTextField(search, { search = it }, Modifier.weight(1f), placeholder = Zh.Lib.searchPlaceholder, imeAction = ImeAction.Search,
+                        KTextField(search, { search = it }, Modifier.weight(1f).semantics { contentDescription = Zh.Common.search }, placeholder = Zh.Lib.searchPlaceholder, imeAction = ImeAction.Search,
                             leading = { Icon(Icons.Outlined.Search, null, tint = c.textMuted) })
                         IconButton({ sheet = true }) {
                             Icon(if (filters.active > 0) Icons.Filled.FilterAlt else Icons.Outlined.FilterAlt, Zh.Lib.filters, tint = if (filters.active > 0) c.primary else c.text)
@@ -159,10 +244,10 @@ private fun WordLibrary(switcher: @Composable () -> Unit) {
                     }
                     if (filters.active > 0) {
                         FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                            filters.level?.let { RemovableChip(Zh.levelLabel(it)) { filters = filters.copy(level = null) } }
-                            filters.status?.let { RemovableChip(Zh.status(it)) { filters = filters.copy(status = null) } }
-                            filters.tag?.let { RemovableChip("#$it") { filters = filters.copy(tag = null) } }
-                            filters.sourceId?.let { RemovableChip("${Zh.Lib.filterSource} #$it") { filters = filters.copy(sourceId = null) } }
+                            filters.level?.let { RemovableChip(Zh.levelLabel(it)) { setFilters(filters.copy(level = null)) } }
+                            filters.status?.let { RemovableChip(Zh.status(it)) { setFilters(filters.copy(status = null)) } }
+                            filters.tag?.let { RemovableChip("#$it") { setFilters(filters.copy(tag = null)) } }
+                            filters.sourceId?.let { RemovableChip("${Zh.Lib.filterSource} #$it") { setFilters(filters.copy(sourceId = null)) } }
                         }
                     }
                     RowGroup {
@@ -189,7 +274,7 @@ private fun WordLibrary(switcher: @Composable () -> Unit) {
     }
     if (sheet) {
         ModalBottomSheet({ sheet = false }, containerColor = c.surface) {
-            WordFilterSheet(filters, { filters = it }) { sheet = false }
+            WordFilterSheet(filters, { setFilters(it) }) { sheet = false }
         }
     }
 }
@@ -197,13 +282,14 @@ private fun WordLibrary(switcher: @Composable () -> Unit) {
 @Composable
 private fun RemovableChip(label: String, onRemove: () -> Unit) {
     val c = Kotoba.colors
+    // Expo: a selected Chip with a close icon.
     Row(
-        Modifier.clip(RoundedCornerShape(50)).background(c.primary.copy(alpha = 0.15f)).border(1.dp, c.primary, RoundedCornerShape(50))
-            .clickable(onClick = onRemove).padding(start = 12.dp, end = 8.dp, top = 6.dp, bottom = 6.dp),
+        Modifier.clip(RoundedCornerShape(50)).background(c.primary).border(1.dp, c.primary, RoundedCornerShape(50))
+            .clickable(role = androidx.compose.ui.semantics.Role.Button, onClick = onRemove).padding(horizontal = 12.dp, vertical = 6.dp),
         verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(4.dp),
     ) {
-        Text(label, color = c.primary, fontSize = 14.sp, fontWeight = FontWeight.SemiBold)
-        Icon(Icons.Filled.Close, null, tint = c.primary, modifier = Modifier.size(14.dp))
+        Icon(Icons.Filled.Close, null, tint = c.onPrimary, modifier = Modifier.size(14.dp))
+        Text(label, color = c.onPrimary, fontSize = 14.sp, fontWeight = FontWeight.Medium)
     }
 }
 
@@ -220,19 +306,19 @@ private fun WordFilterSheet(filters: WordFilters, onChange: (WordFilters) -> Uni
         Text(Zh.Lib.filterLevel, color = c.textSecondary, fontSize = 14.sp)
         FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
             KChip(Zh.Lib.anyLevel, filters.level == null, { onChange(filters.copy(level = null)) })
-            JlptLevel.entries.forEach { l -> KChip(Zh.levelLabel(l), filters.level == l, { onChange(filters.copy(level = l)) }, color = c.level(l)) }
+            JlptLevel.entries.forEach { l -> KChip(Zh.levelLabel(l), filters.level == l, { onChange(filters.copy(level = l)) }) }
         }
         Text(Zh.Lib.filterStatus, color = c.textSecondary, fontSize = 14.sp)
         FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
             KChip(Zh.Lib.anyStatus, filters.status == null, { onChange(filters.copy(status = null)) })
             listOf(WordStatus.LEARNING, WordStatus.KNOWN, WordStatus.IGNORED).forEach { s ->
-                KChip(Zh.status(s), filters.status == s, { onChange(filters.copy(status = s)) }, color = c.status(s))
+                StatusChip(s, selected = filters.status == s, onClick = { onChange(filters.copy(status = s)) }, md = true)
             }
         }
         Text(Zh.Lib.filterTag, color = c.textSecondary, fontSize = 14.sp)
         FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
             KChip(Zh.Lib.anyTag, filters.tag == null, { onChange(filters.copy(tag = null)) })
-            tags.data?.forEach { t -> KChip("#${t.tag} ${t.count}", filters.tag == t.tag, { onChange(filters.copy(tag = t.tag)) }) }
+            tags.data?.forEach { t -> KChip("#${t.tag}", filters.tag == t.tag, { onChange(filters.copy(tag = t.tag)) }, count = t.count.toInt()) }
             if (tags.data?.isEmpty() == true) Caption(Zh.Lib.noTags)
         }
         Text(Zh.Lib.filterSource, color = c.textSecondary, fontSize = 14.sp)
@@ -255,7 +341,7 @@ fun WordRow(w: Word, onClick: () -> Unit) {
     val meaning = wordMeaningText(w)
     Row(
         Modifier.fillMaxWidth().clip(RoundedCornerShape(Radius.lg)).background(c.surface).border(1.dp, c.divider, RoundedCornerShape(Radius.lg))
-            .clickable(onClick = onClick).padding(Space.lg),
+            .clickable(onClick = onClick).semantics { contentDescription = "${w.lemma} ${w.reading ?: ""}".trim() }.padding(Space.lg),
         verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp),
     ) {
         Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
@@ -278,7 +364,7 @@ fun GrammarRow(item: GrammarListItem, onClick: () -> Unit, onAdd: (() -> Unit)? 
     val c = Kotoba.colors
     Row(
         Modifier.fillMaxWidth().clip(RoundedCornerShape(Radius.lg)).background(c.surface).border(1.dp, c.divider, RoundedCornerShape(Radius.lg))
-            .clickable(onClick = onClick).padding(Space.lg),
+            .clickable(onClick = onClick).semantics { contentDescription = item.pattern }.padding(Space.lg),
         verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp),
     ) {
         LevelBadge(item.level)
@@ -302,16 +388,18 @@ private fun GrammarLibrary(switcher: @Composable () -> Unit) {
     var search by rememberSaveable { mutableStateOf("") }
     var q by remember { mutableStateOf(search.trim()) }
     LaunchedEffect(search) { delay(300); q = search.trim() }
-    var status by rememberSaveable { mutableStateOf(GrammarStatusFilter.MINE) }
-    var level by rememberSaveable { mutableStateOf<JlptLevel?>(null) }
+    val (storedFilters, setFilters) = rememberPref("library.grammarFilters", GrammarFilters::parse, GrammarFilters::toJson)
+    val gf = storedFilters ?: GrammarFilters()
+    val status = gf.status
+    val level = gf.level
     val libraryTick by app.model.libraryTick.collectAsState()
     val query = GrammarQuery(level, status, q.ifEmpty { null }, null, 50)
-    val list = remember(query) { PagedList<GrammarListItem>() }
+    val list = remember(query) { app.cache.getOrPut("grammar:$query") { PagedList<GrammarListItem>() } }
     val fetch: suspend (String?) -> Pair<List<GrammarListItem>, String?> = { cursor ->
         val page = app.core.listGrammar(query.copy(cursor = cursor))
         page.items to page.nextCursor
     }
-    LaunchedEffect(query, libraryTick) { list.load(true, fetch) }
+    LaunchedEffect(query, libraryTick, storedFilters != null) { if (storedFilters != null) list.ensureFresh(libraryTick, fetch) }
     val state = rememberLazyListState()
     LoadMoreEffect(state, { list.loaded && !list.done && !list.loading }) { list.load(false, fetch) }
     val statuses = listOf(
@@ -320,21 +408,21 @@ private fun GrammarLibrary(switcher: @Composable () -> Unit) {
         GrammarStatusFilter.ALL to Zh.Common.all,
     )
 
-    PullToRefreshBox(list.refreshing, { scope.launch { list.load(true, fetch) } }, Modifier.fillMaxSize()) {
+    PullToRefreshBox(list.refreshing, { scope.launch { list.load(true, fetch, pulled = true) } }, Modifier.fillMaxSize()) {
         LazyColumn(Modifier.fillMaxSize(), state, PaddingValues(Space.lg), verticalArrangement = Arrangement.spacedBy(8.dp)) {
             item {
                 Column(verticalArrangement = Arrangement.spacedBy(10.dp), modifier = Modifier.padding(bottom = 4.dp)) {
                     switcher()
-                    KTextField(search, { search = it }, placeholder = Zh.Grammar.searchPlaceholder, imeAction = ImeAction.Search, leading = { Icon(Icons.Outlined.Search, null, tint = c.textMuted) })
+                    KTextField(search, { search = it }, Modifier.semantics { contentDescription = Zh.Grammar.searchPlaceholder }, placeholder = Zh.Grammar.searchPlaceholder, imeAction = ImeAction.Search, leading = { Icon(Icons.Outlined.Search, null, tint = c.textMuted) })
                     Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                        statuses.forEach { (s, label) -> KChip(label, status == s, { status = s }) }
+                        statuses.forEach { (s, label) -> KChip(label, status == s, { setFilters(gf.copy(status = s)) }) }
                     }
                     Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                        KChip(Zh.Lib.anyLevel, level == null, { level = null })
-                        JlptLevel.entries.filter { it != JlptLevel.BEYOND }.forEach { l -> KChip(Zh.levelLabel(l), level == l, { level = l }, color = c.level(l)) }
+                        KChip(Zh.Lib.anyLevel, level == null, { setFilters(gf.copy(level = null)) })
+                        JlptLevel.entries.filter { it != JlptLevel.BEYOND }.forEach { l -> KChip(Zh.levelLabel(l), level == l, { setFilters(gf.copy(level = l)) }, color = c.level(l)) }
                     }
                     RowGroup {
-                        ListRow(Zh.Grammar.browseAll, subtitle = Zh.Grammar.browseAllHint, onClick = { app.nav.navigate("levels?grammar=true") },
+                        ListRow(Zh.Grammar.browseAll, subtitle = Zh.Grammar.browseAllHint, onClick = { app.nav.navigate("levels") },
                             left = { Icon(Icons.Outlined.Leaderboard, null, tint = c.primary) })
                     }
                 }

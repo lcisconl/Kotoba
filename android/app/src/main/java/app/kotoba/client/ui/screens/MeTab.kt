@@ -16,10 +16,7 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.outlined.Logout
 import androidx.compose.material.icons.filled.Person
-import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Icon
-import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
@@ -43,7 +40,6 @@ import app.kotoba.client.ui.components.ConfirmRequest
 import app.kotoba.client.ui.components.Heading
 import app.kotoba.client.ui.components.KButton
 import app.kotoba.client.ui.components.KDivider
-import app.kotoba.client.ui.components.KTextField
 import app.kotoba.client.ui.components.ListRow
 import app.kotoba.client.ui.components.LocalApp
 import app.kotoba.client.ui.components.RowGroup
@@ -52,7 +48,6 @@ import app.kotoba.client.ui.components.SurfaceCard
 import app.kotoba.client.ui.errorMessage
 import app.kotoba.client.ui.theme.Kotoba
 import app.kotoba.client.ui.theme.Space
-import app.kotoba.core.CoreException
 import app.kotoba.core.ExportFile
 import app.kotoba.core.ExportKind
 import app.kotoba.core.UserRole
@@ -84,7 +79,6 @@ fun MeTab() {
     var exporting by remember { mutableStateOf<ExportKind?>(null) }
     var loggingOut by remember { mutableStateOf(false) }
     var confirm by remember { mutableStateOf<ConfirmRequest?>(null) }
-    var changingPassword by remember { mutableStateOf(false) }
 
     fun export(kind: ExportKind) {
         exporting = kind
@@ -133,8 +127,6 @@ fun MeTab() {
         SectionHeader(Zh.Me.account)
         RowGroup {
             ListRow(Zh.Me.sessions, subtitle = Zh.Me.sessionsHint, onClick = { app.nav.navigate("sessions") })
-            KDivider(inset = 16)
-            ListRow(Zh.Auth.changePassword, subtitle = Zh.Me.changePasswordHint, onClick = { changingPassword = true })
             if (user?.role == UserRole.ADMIN) {
                 KDivider(inset = 16)
                 ListRow(Zh.Me.admin, subtitle = Zh.Me.adminHint, onClick = { app.nav.navigate("admin") })
@@ -168,51 +160,4 @@ fun MeTab() {
         Caption("${Zh.Me.version(BuildConfig.VERSION_NAME)} · core ${coreVersion()}", Modifier.padding(top = Space.sm).align(Alignment.CenterHorizontally), align = TextAlign.Center)
     }
     ConfirmHost(confirm) { confirm = null }
-    if (changingPassword) ChangePasswordDialog { changingPassword = false }
-}
-
-@Composable
-private fun ChangePasswordDialog(onDismiss: () -> Unit) {
-    val app = LocalApp.current
-    val scope = rememberCoroutineScope()
-    var old by remember { mutableStateOf("") }
-    var new1 by remember { mutableStateOf("") }
-    var new2 by remember { mutableStateOf("") }
-    var busy by remember { mutableStateOf(false) }
-    var error by remember { mutableStateOf<String?>(null) }
-    val valid = old.isNotEmpty() && new1.length in 8..128 && new1 == new2 && new1 != old
-    AlertDialog(
-        onDismissRequest = onDismiss,
-        title = { Text(Zh.Auth.changePassword) },
-        text = {
-            Column(verticalArrangement = Arrangement.spacedBy(Space.sm)) {
-                KTextField(old, { old = it }, label = Zh.Auth.oldPassword, password = true)
-                KTextField(new1, { new1 = it }, label = Zh.Auth.newPassword, password = true, hint = Zh.Auth.passwordHint,
-                    error = when {
-                        new1.isNotEmpty() && new1.length < 8 -> Zh.Auth.passwordTooShort
-                        new1.isNotEmpty() && new1 == old -> Zh.Auth.sameAsOld
-                        else -> null
-                    })
-                KTextField(new2, { new2 = it }, label = Zh.Auth.passwordConfirm, password = true, error = if (new2.isNotEmpty() && new2 != new1) Zh.Auth.passwordMismatch else null)
-                error?.let { Caption(it, color = Kotoba.colors.danger) }
-            }
-        },
-        confirmButton = {
-            TextButton(enabled = valid && !busy, onClick = {
-                busy = true
-                scope.launch {
-                    try {
-                        app.core.changePassword(old, new1)
-                        app.toast(Zh.Auth.passwordChanged)
-                        onDismiss()
-                    } catch (e: Exception) {
-                        error = if (e is CoreException.Server && e.status.toInt() == 400) Zh.Auth.wrongOld else errorMessage(e)
-                    } finally {
-                        busy = false
-                    }
-                }
-            }) { Text(Zh.Common.save) }
-        },
-        dismissButton = { TextButton(onClick = onDismiss) { Text(Zh.Common.cancel) } },
-    )
 }
