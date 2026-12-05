@@ -11,6 +11,7 @@ mod error;
 mod http;
 
 pub mod api;
+pub mod events;
 pub mod media;
 pub mod model;
 pub mod reader;
