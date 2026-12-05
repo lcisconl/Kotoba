@@ -2,6 +2,7 @@
 
 Kotoba 是面向中文母语者的日语阅读 + 生词本 + 语法库 + 间隔复习应用。读一篇日语文章、点一下不认识的词就能查释义并加入词库，
 阅读中遇到的语法会被自动标出；加入的单词和语法会按 FSRS-6 间隔复习，复习可以完全离线进行。
+整本小说或游戏剧本也能导入，自动按章节拆成小节，一节一节读下去。
 
 本仓库是 **原生客户端**：Rust 共享核心 + Android 原生界面（Kotlin / Jetpack Compose）。
 服务器（C# .NET 10，Docker 部署在自己的 NAS 或服务器上）在 [lcisconl/Kotoba-Server](https://github.com/lcisconl/Kotoba-Server)。
@@ -11,10 +12,15 @@ Kotoba 是面向中文母语者的日语阅读 + 生词本 + 语法库 + 间隔�
 | <img src="docs/screenshots/reading.png" width="240" alt="阅读列表"> | <img src="docs/screenshots/reader.png" width="240" alt="阅读视图"> | <img src="docs/screenshots/word-sheet.png" width="240" alt="查词面板"> |
 | **复习** | **词库** | **图片识别（OCR）** |
 | <img src="docs/screenshots/review.png" width="240" alt="复习卡片"> | <img src="docs/screenshots/library.png" width="240" alt="词库"> | <img src="docs/screenshots/image-ocr.png" width="240" alt="图片识别"> |
+| **导入作品（.txt）** | **章节目录** | **分节阅读** |
+| <img src="docs/screenshots/work-import.png" width="240" alt="导入作品"> | <img src="docs/screenshots/work-toc.png" width="240" alt="章节目录"> | <img src="docs/screenshots/work-part.png" width="240" alt="分节阅读"> |
 
 ## 功能
 
 - **导入**：粘贴文本、网页链接（服务器抓取正文）、拍照或相册图片（OCR，支持竖排和漫画模式，可裁剪、旋转）。
+- **长篇作品**：整本小说或游戏剧本选 .txt 文件（最大 12 MB，UTF-8 / 带 BOM 的 UTF-16 / Shift_JIS）或直接粘贴导入，全文最多 200 万字；
+  服务器按「第N章」、序章、終章、プロローグ、`#` 标题等行自动分章，长章再切成约 4000 字的小节，在后台逐节分析。
+  目录按章节分组并标出上次读到的小节；阅读时可上一节 / 下一节翻页，每一节都记住读到的位置。
 - **阅读**：分词后显示假名注音；生词按「我的水平」高亮，学习中的词标蓝；长按拆分复合词；文章难度（覆盖率、建议级别、N5–N1 分布）。
 - **查词**：中文释义（JMdict / Tomoshi / Wiktionary，缺中文时可让 AI 生成）、汉字信息、Tatoeba 例句、VOICEVOX 发音（离线时用系统语音）。
   加入词库时自动保存所在句子作为例句。

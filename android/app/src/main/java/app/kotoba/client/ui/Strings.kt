@@ -255,7 +255,7 @@ object Zh {
         const val modePaste = "粘贴文本"
         const val titlePlaceholder = "可选，默认取文件名"
         const val pastePlaceholder = "在这里粘贴整本小说或剧本…"
-        const val importHint = "按「第N章」、序章、終章、プロローグ、# 标题等行自动分章，每节约 4000 字，导入后在后台逐节分析。支持 UTF-8、UTF-16、Shift_JIS 编码，最大 12 MB。"
+        const val importHint = "按「第N章」、序章、終章、プロローグ、# 标题等行自动分章，每节约 4000 字，导入后在后台逐节分析。支持 UTF-8、UTF-16（带 BOM）、Shift_JIS 编码；文件最大 12 MB，全文最多 200 万字。"
         const val asWork = "作为作品导入（自动分章）"
         const val tooLongHint = "文本超过单篇上限，可以作为作品导入，按章节拆分阅读"
         const val continueReading = "继续阅读"
