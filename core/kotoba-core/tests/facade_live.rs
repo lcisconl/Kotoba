@@ -5,7 +5,7 @@
 //! KOTOBA_LIVE_URL=http://127.0.0.1:18090 cargo test -p kotoba-core --test facade_live -- --ignored --nocapture
 //! ```
 //!
-//! The admin (`KOTOBA_LIVE_USER` / `KOTOBA_LIVE_PASSWORD`, default the dev admin) creates an
+//! The admin (`KOTOBA_LIVE_USER` / `KOTOBA_LIVE_PASSWORD`, required) creates an
 //! invite; a new user registers with it, analyzes a text, adds a word and a grammar point from
 //! the reader, syncs, reviews offline-style, syncs again and reads the stats. The new user is
 //! disabled at the end.
@@ -62,7 +62,7 @@ async fn live_app_flow() {
     // Admin creates a one-time invite.
     let admin = core(&dir, "admin");
     let admin_user = std::env::var("KOTOBA_LIVE_USER").unwrap_or_else(|_| "admin".into());
-    let admin_password = std::env::var("KOTOBA_LIVE_PASSWORD").unwrap_or_else(|_| "<KOTOBA_LIVE_PASSWORD>".into());
+    let admin_password = std::env::var("KOTOBA_LIVE_PASSWORD").expect("set KOTOBA_LIVE_PASSWORD (and KOTOBA_LIVE_USER) for the live tests");
     admin.login(url.clone(), admin_user, admin_password).await.expect("admin login");
     assert!(admin.is_admin());
     let invite = admin

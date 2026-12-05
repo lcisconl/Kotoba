@@ -5,7 +5,7 @@
 //! ```
 //!
 //! `KOTOBA_LIVE_URL` defaults to `http://127.0.0.1:18090`; credentials come from
-//! `KOTOBA_LIVE_USER` / `KOTOBA_LIVE_PASSWORD` (default: the dev admin). Each test logs in with a
+//! `KOTOBA_LIVE_USER` / `KOTOBA_LIVE_PASSWORD` (required; usually the dev admin). Each test logs in with a
 //! fresh device session and logs out at the end; nothing else is written.
 
 use std::sync::Arc;
@@ -22,7 +22,7 @@ async fn login() -> (ApiClient, Arc<MemoryTokenStore>) {
     let store = Arc::new(MemoryTokenStore::default());
     let api = ApiClient::new(Some(&live_url()), "Asia/Shanghai", store.clone()).expect("client");
     let username = std::env::var("KOTOBA_LIVE_USER").unwrap_or_else(|_| "admin".into());
-    let password = std::env::var("KOTOBA_LIVE_PASSWORD").unwrap_or_else(|_| "<KOTOBA_LIVE_PASSWORD>".into());
+    let password = std::env::var("KOTOBA_LIVE_PASSWORD").expect("set KOTOBA_LIVE_PASSWORD (and KOTOBA_LIVE_USER) for the live tests");
     let auth = api.login(&username, &password, "kotoba-core api_live test").await.expect("login");
     assert_eq!(auth.user.username, username);
     (api, store)

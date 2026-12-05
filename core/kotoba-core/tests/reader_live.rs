@@ -1,6 +1,6 @@
 //! Reader invariants on fresh analyses from a running dev server. Skipped unless
 //! `KOTOBA_LIVE_URL` is set (e.g. `KOTOBA_LIVE_URL=http://127.0.0.1:18090`); credentials from
-//! `KOTOBA_LIVE_USER` / `KOTOBA_LIVE_PASSWORD` (default: the dev admin). Analyses use
+//! `KOTOBA_LIVE_USER` / `KOTOBA_LIVE_PASSWORD` (required; usually the dev admin). Analyses use
 //! `save = false`, so nothing is stored apart from the login session.
 
 use kotoba_core::model::*;
@@ -62,7 +62,7 @@ async fn live_analyses_render() {
     };
     let base = base.trim_end_matches('/').to_owned();
     let username = std::env::var("KOTOBA_LIVE_USER").unwrap_or_else(|_| "admin".into());
-    let password = std::env::var("KOTOBA_LIVE_PASSWORD").unwrap_or_else(|_| "<KOTOBA_LIVE_PASSWORD>".into());
+    let password = std::env::var("KOTOBA_LIVE_PASSWORD").expect("set KOTOBA_LIVE_PASSWORD (and KOTOBA_LIVE_USER) for the live tests");
     #[allow(deprecated)]
     let _ = rustls::crypto::ring::default_provider().install_default();
     let http = reqwest::Client::builder().build().unwrap();

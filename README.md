@@ -55,8 +55,9 @@ iOS 版暂未开始（Rust 核心已经可以生成 Swift 绑定）。
 # Rust 核心测试（离线，用 wiremock 模拟服务器）
 cd core && cargo test
 
-# 对着运行中的服务器跑端到端测试（默认 http://127.0.0.1:18090，管理员账号用来生成邀请码）
-KOTOBA_LIVE_URL=http://127.0.0.1:18090 cargo test -p kotoba-core --test facade_live -- --ignored
+# 对着运行中的服务器跑端到端测试（管理员账号用来生成邀请码）
+KOTOBA_LIVE_URL=http://127.0.0.1:18090 KOTOBA_LIVE_USER=admin KOTOBA_LIVE_PASSWORD=<管理员密码> \
+  cargo test -p kotoba-core --test facade_live -- --ignored
 
 # Android 调试版（编译 arm64-v8a 和 x86_64 两个 ABI，见 android/gradle.properties）
 cd android && ./gradlew assembleDebug

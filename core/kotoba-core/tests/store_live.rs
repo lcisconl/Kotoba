@@ -1,7 +1,7 @@
 //! Live check of the store against a running dev server: a full `/sync` download (no reviews
 //! pushed) is applied to a temp database, read back, and followed by an incremental sync.
 //! Skipped unless `KOTOBA_LIVE_URL` is set (e.g. `KOTOBA_LIVE_URL=http://127.0.0.1:18090`);
-//! credentials from `KOTOBA_LIVE_USER` / `KOTOBA_LIVE_PASSWORD` (default: the dev admin).
+//! credentials from `KOTOBA_LIVE_USER` / `KOTOBA_LIVE_PASSWORD` (required; usually the dev admin).
 //! Read-only on the server apart from creating a session.
 
 use kotoba_core::model::*;
@@ -23,7 +23,7 @@ async fn decode<T: serde::de::DeserializeOwned>(path: &str, res: reqwest::Respon
 async fn connect() -> Option<Live> {
     let base = std::env::var("KOTOBA_LIVE_URL").ok()?.trim_end_matches('/').to_owned();
     let username = std::env::var("KOTOBA_LIVE_USER").unwrap_or_else(|_| "admin".into());
-    let password = std::env::var("KOTOBA_LIVE_PASSWORD").unwrap_or_else(|_| "<KOTOBA_LIVE_PASSWORD>".into());
+    let password = std::env::var("KOTOBA_LIVE_PASSWORD").expect("set KOTOBA_LIVE_PASSWORD (and KOTOBA_LIVE_USER) for the live tests");
     #[allow(deprecated)]
     let _ = rustls::crypto::ring::default_provider().install_default();
     let http = reqwest::Client::builder().build().expect("http client");
