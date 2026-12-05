@@ -1,0 +1,7 @@
+.shots/
+.DS_Store
+*.log
+ios/Generated/
+ios/Frameworks/
+ios/build/
+ios/*.xcodeproj

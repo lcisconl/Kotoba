@@ -1,0 +1,35 @@
+[package]
+name = "kotoba-core"
+edition.workspace = true
+version.workspace = true
+license.workspace = true
+publish = false
+description = "Shared Rust core of the native Kotoba client (API client, offline store, FSRS-6, sync)."
+
+[lib]
+name = "kotoba_core"
+crate-type = ["lib", "cdylib", "staticlib"]
+
+[dependencies]
+uniffi = { workspace = true, features = ["tokio"] }
+tokio = { version = "1.54", features = ["rt-multi-thread", "macros", "sync", "time", "fs"] }
+reqwest = { version = "0.13", default-features = false, features = ["rustls-no-provider", "json", "multipart", "query", "http2", "charset"] }
+rustls = { version = "0.23", default-features = false, features = ["ring", "std", "tls12", "logging"] }
+webpki-roots = "1"
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+thiserror = "2"
+url = "2"
+rusqlite = { version = "0.43", features = ["bundled"] }
+chrono = { version = "0.4", default-features = false, features = ["std", "clock"] }
+chrono-tz = "0.10"
+uuid = { version = "1", features = ["v4"] }
+sha2 = "0.11"
+image = { version = "0.25", default-features = false, features = ["jpeg", "png", "webp"] }
+futures = "0.3"
+log = "0.4"
+
+[dev-dependencies]
+tokio = { version = "1.54", features = ["rt-multi-thread", "macros", "sync", "time", "fs", "test-util"] }
+wiremock = "0.6"
+tempfile = "3"

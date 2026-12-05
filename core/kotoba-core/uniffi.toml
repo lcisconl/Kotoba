@@ -1,0 +1,9 @@
+[bindings.kotlin]
+package_name = "app.kotoba.core"
+cdylib_name = "kotoba_core"
+
+[bindings.swift]
+module_name = "KotobaCore"
+ffi_module_name = "KotobaCoreFFI"
+ffi_module_filename = "KotobaCoreFFI"
+generate_module_map = true

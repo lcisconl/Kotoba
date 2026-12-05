@@ -1,0 +1,18 @@
+[workspace]
+resolver = "3"
+members = ["kotoba-core", "uniffi-bindgen"]
+
+[workspace.package]
+edition = "2024"
+version = "0.1.0"
+license = "MIT"
+
+[workspace.dependencies]
+uniffi = "0.33"
+
+[profile.release]
+opt-level = 3
+lto = "thin"
+codegen-units = 4
+strip = "debuginfo"
+panic = "unwind"
